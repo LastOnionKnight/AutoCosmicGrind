@@ -232,26 +232,50 @@ public class MainWindow : Window
         ImGui.PopStyleColor();
 
         // Shards / Extraction Counter Chip
-        rightX -= 124.0f;
+        string countText = $"✦ {cfg.TotalNodesGathered}n / {cfg.TotalItemsGathered}i";
+        float countTextWidth = ImGui.CalcTextSize(countText).X;
+        float countChipWidth = countTextWidth + 18.0f;
+        rightX -= (countChipWidth + 6.0f);
         Vector2 chipMin = new(rightX, midY - 10.0f);
-        Vector2 chipMax = chipMin + new Vector2(116.0f, 20.0f);
+        Vector2 chipMax = chipMin + new Vector2(countChipWidth, 20.0f);
         dl.AddRectFilled(chipMin, chipMax, ImGui.GetColorU32(new Vector4(0.14f, 0.14f, 0.18f, 0.75f)), 10.0f);
         dl.AddRect(chipMin, chipMax, ImGui.GetColorU32(new Vector4(0.4f, 0.4f, 0.48f, 0.3f)), 10.0f);
-        string countText = $"✦ {cfg.TotalNodesGathered}n / {cfg.TotalItemsGathered}i";
-        dl.AddText(new Vector2(chipMin.X + 8.0f, midY - 7.0f), ImGui.GetColorU32(new Vector4(0.85f, 0.75f, 0.45f, 1f)), countText);
+        dl.AddText(new Vector2(chipMin.X + 9.0f, midY - 7.0f), ImGui.GetColorU32(new Vector4(0.85f, 0.75f, 0.45f, 1f)), countText);
+        if (ImGui.IsMouseHoveringRect(chipMin, chipMax))
+        {
+            ImGui.SetTooltip($"Nodes Gathered: {cfg.TotalNodesGathered}\nItems Extracted: {cfg.TotalItemsGathered}");
+        }
 
         // Stellar Mission Quick Action on Ribbon
         if (Plugin.StellarMissions.IsWKSMissionAddonOpen || Plugin.StellarMissions.ActiveMissionId != 0)
         {
             if (Plugin.StellarMissions.ActiveMissionId != 0)
             {
-                rightX -= 180.0f;
+                string missionName = Plugin.StellarMissions.ActiveMissionName;
+                string scoreText = Plugin.StellarMissions.ActiveMissionScore > 0 ? $" ({Plugin.StellarMissions.ActiveMissionScore})" : "";
+                string mText = $"🎣 {missionName}{scoreText}";
+                float mTextWidth = ImGui.CalcTextSize(mText).X;
+
+                // Dynamically allocate width based on available space, clamping between 120 and 260px
+                float availableSpace = Math.Max(120.0f, rightX - curX - 12.0f);
+                float missionChipWidth = Math.Min(mTextWidth + 20.0f, Math.Min(260.0f, availableSpace));
+
+                rightX -= (missionChipWidth + 8.0f);
                 Vector2 missionChipMin = new(rightX, midY - 10.0f);
-                Vector2 missionChipMax = missionChipMin + new Vector2(172.0f, 20.0f);
+                Vector2 missionChipMax = missionChipMin + new Vector2(missionChipWidth, 20.0f);
+
                 dl.AddRectFilled(missionChipMin, missionChipMax, ImGui.GetColorU32(new Vector4(0.20f, 0.45f, 0.85f, 0.30f)), 10.0f);
                 dl.AddRect(missionChipMin, missionChipMax, ImGui.GetColorU32(new Vector4(0.35f, 0.65f, 1.0f, 0.60f)), 10.0f);
-                string mText = $"🎣 {Plugin.StellarMissions.ActiveMissionName} ({Plugin.StellarMissions.ActiveMissionScore})";
-                dl.AddText(new Vector2(missionChipMin.X + 6.0f, midY - 7.0f), ImGui.GetColorU32(new Vector4(0.60f, 0.85f, 1.0f, 1.0f)), mText);
+
+                // Clip text so it CANNOT ever bleed onto neighboring chips
+                ImGui.PushClipRect(missionChipMin + new Vector2(2, 0), missionChipMax - new Vector2(2, 0), true);
+                dl.AddText(new Vector2(missionChipMin.X + 8.0f, midY - 7.0f), ImGui.GetColorU32(new Vector4(0.60f, 0.85f, 1.0f, 1.0f)), mText);
+                ImGui.PopClipRect();
+
+                if (ImGui.IsMouseHoveringRect(missionChipMin, missionChipMax))
+                {
+                    ImGui.SetTooltip($"Active Mission: {missionName}\nScore: {Plugin.StellarMissions.ActiveMissionScore}\nID: {Plugin.StellarMissions.ActiveMissionId}");
+                }
             }
             else
             {
