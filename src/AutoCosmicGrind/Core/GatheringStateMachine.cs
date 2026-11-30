@@ -52,11 +52,11 @@ public class GatheringStateMachine
             return;
         }
 
-        // Job check: Miner (16) or Botanist (17)
+        // Job check: Miner (16), Botanist (17), or Fisher (18)
         var jobId = player.ClassJob.RowId;
-        if (jobId != 16 && jobId != 17)
+        if (jobId != 16 && jobId != 17 && jobId != 18)
         {
-            TransitionTo(BotState.Idle, $"Equip Miner or Botanist (Current Job ID: {jobId})");
+            TransitionTo(BotState.Idle, $"Equip Miner, Botanist, or Fisher (Current Job ID: {jobId})");
             return;
         }
 
@@ -104,6 +104,42 @@ public class GatheringStateMachine
 
     private void ProcessScanning(Vector3 playerPos)
     {
+        var player = Plugin.Objects.LocalPlayer;
+        if (player != null && player.ClassJob.RowId == 18) // Fisher (FSH)
+        {
+            // If already fishing via AutoHook
+            if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Fishing])
+            {
+                TransitionTo(BotState.Gathering, "AutoHook active: Reeling cosmic catches...");
+                return;
+            }
+
+            // Check if there is a spearfishing or cosmic node nearby
+            var fishNode = Tracker.GetNextNode(playerPos, Plugin.Config.NodeSearchRadius, Plugin.Config.TargetItemFilter);
+            if (fishNode != null)
+            {
+                currentTargetNode = fishNode;
+                lastNavPosition = playerPos;
+                lastNavProgressTime = DateTime.UtcNow;
+
+                if (Plugin.Vnavmesh.MoveTo(fishNode.Position, fly: Plugin.Config.AutoFly))
+                {
+                    TransitionTo(BotState.Navigating, $"Moving to fishing node: {fishNode.Name.TextValue} ({Vector3.Distance(playerPos, fishNode.Position):F1}m)");
+                    return;
+                }
+            }
+
+            // If standing near cosmic fishing waters and AutoHook integration is active
+            if (Plugin.Config.EnableAutoHookIntegration)
+            {
+                if (Plugin.AutoHook.StartAutoHook())
+                {
+                    TransitionTo(BotState.Gathering, "AutoHook triggered: Casting line...");
+                    return;
+                }
+            }
+        }
+
         var node = Tracker.GetNextNode(playerPos, Plugin.Config.NodeSearchRadius, Plugin.Config.TargetItemFilter);
         if (node == null)
         {
@@ -179,6 +215,16 @@ public class GatheringStateMachine
             return;
         }
 
+        var player = Plugin.Objects.LocalPlayer;
+        if (player != null && player.ClassJob.RowId == 18) // Fisher
+        {
+            // If AutoHook enabled, start fishing sequence
+            if (Plugin.Config.EnableAutoHookIntegration)
+            {
+                Plugin.AutoHook.StartAutoHook();
+            }
+        }
+
         // Check if gathering addon opened
         if (AddonHandler.IsAddonOpen())
         {
@@ -210,6 +256,38 @@ public class GatheringStateMachine
 
     private void ProcessGathering()
     {
+        var player = Plugin.Objects.LocalPlayer;
+        if (player != null && player.ClassJob.RowId == 18) // Fisher (FSH)
+        {
+            bool isFishing = Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Fishing];
+            bool isSpearfishing = AddonHandler.IsAddonOpen();
+
+            if (isFishing)
+            {
+                StatusMessage = "AutoHook active: Catching cosmic fish...";
+                return;
+            }
+
+            if (isSpearfishing)
+            {
+                StatusMessage = "AutoHook AutoGig active: Spearfishing cosmic waters...";
+                return;
+            }
+
+            // Fishing / Spearfishing catch complete
+            Plugin.Config.TotalItemsGathered++;
+            Plugin.Config.TotalNodesGathered++;
+            Plugin.Config.Save();
+
+            if (currentTargetNode != null)
+            {
+                Tracker.BlacklistNode(currentTargetNode.EntityId, 20.0);
+            }
+
+            TransitionTo(BotState.PostGatherDelay, $"Catches recorded. Total Nodes: {Plugin.Config.TotalNodesGathered}");
+            return;
+        }
+
         if (!AddonHandler.IsAddonOpen())
         {
             // Node gathering completed!

@@ -328,7 +328,8 @@ public class MainWindow : Window
         {
             ImGui.TextDisabled("Local Character:");
             ImGui.SameLine();
-            ImGui.TextUnformatted($"{player.Name} | GP: {player.CurrentGp}/{player.MaxGp} | Job: {player.ClassJob.ValueNullable?.Abbreviation ?? player.ClassJob.RowId.ToString()}");
+            string hookStatus = player.ClassJob.RowId == 18 ? (Plugin.AutoHook.IsInstalled ? " · [AutoHook Linked]" : " · [AutoHook Standby]") : "";
+            ImGui.TextUnformatted($"{player.Name} | GP: {player.CurrentGp}/{player.MaxGp} | Job: {player.ClassJob.ValueNullable?.Abbreviation ?? player.ClassJob.RowId.ToString()}{hookStatus}");
         }
     }
 
@@ -388,6 +389,26 @@ public class MainWindow : Window
         {
             cfg.StopOnInventoryFull = stopInv;
             dirty = true;
+        }
+
+        ImGui.Spacing();
+        ImGui.TextColored(cfg.AccentColor, "AutoHook & Fisher (FSH) Integration");
+        ImGui.Separator();
+
+        bool autoHookEnabled = cfg.EnableAutoHookIntegration;
+        if (ImGui.Checkbox("Enable AutoHook Integration", ref autoHookEnabled))
+        {
+            cfg.EnableAutoHookIntegration = autoHookEnabled;
+            dirty = true;
+        }
+
+        if (Plugin.AutoHook.IsInstalled)
+        {
+            ImGui.TextColored(new Vector4(0.2f, 0.9f, 0.4f, 1f), "✓ AutoHook detected — AutoCast, Hooking, and AutoGig active.");
+        }
+        else
+        {
+            ImGui.TextDisabled("AutoHook is not currently active.");
         }
 
         ImGui.Spacing();

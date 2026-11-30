@@ -24,6 +24,10 @@ public class Configuration : IPluginConfiguration
     public bool AutoExtractMateria { get; set; } = true;
     public bool StopOnInventoryFull { get; set; } = true;
 
+    // AutoHook / Fisher Integration
+    public bool EnableAutoHookIntegration { get; set; } = true;
+    public bool AutoFishMode { get; set; } = true;
+
     // Telemetry / Session Stats
     public int TotalNodesGathered { get; set; } = 0;
     public int TotalItemsGathered { get; set; } = 0;

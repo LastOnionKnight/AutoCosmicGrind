@@ -34,6 +34,7 @@ public sealed class Plugin : IDalamudPlugin
     public static Configuration Config { get; private set; } = null!;
     public static GlassworkHost GlassworkHost { get; private set; } = null!;
     public static VnavmeshIpc Vnavmesh { get; private set; } = null!;
+    public static AutoHookIntegration AutoHook { get; private set; } = null!;
     public static GatheringStateMachine StateMachine { get; private set; } = null!;
     public static MainWindow MainWindow { get; private set; } = null!;
 
@@ -43,6 +44,7 @@ public sealed class Plugin : IDalamudPlugin
 
         Config = Configuration.Load();
         Vnavmesh = new VnavmeshIpc();
+        AutoHook = new AutoHookIntegration();
 
         GlassworkHost = new GlassworkHost(PluginInterface, Log);
         GlassworkHost.Look = Look.Eorzea();
