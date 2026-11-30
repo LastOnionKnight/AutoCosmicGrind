@@ -219,13 +219,20 @@ public class StellarMissionHandler
     {
         try
         {
+            var agent = FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentWKSMission.Instance();
+            if (agent != null)
+            {
+                Plugin.Log.Info($"[Auto Cosmic Grind] Starting Stellar Mission #{missionId} via AgentWKSMission...");
+                agent->StartMission(missionId);
+            }
+
             var mgr = WKSManager.Instance();
             if (mgr != null && mgr->MissionModule != null)
             {
                 Plugin.Log.Info($"[Auto Cosmic Grind] Initiating Stellar Mission #{missionId} via WKSManager...");
                 mgr->MissionModule->InitiateMission(missionId);
-                return true;
             }
+            return true;
         }
         catch (Exception ex)
         {
