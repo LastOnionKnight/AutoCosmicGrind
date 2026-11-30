@@ -256,7 +256,7 @@ public static class CosmicResearchTracker
                     int runs = neededDataset != null ? (int)Math.Ceiling((double)neededDataset.RemainingNeeded / pts) : 1;
                     return new RelicMissionRecommendation(
                         1660,
-                        "Sprouting Towerling Environmental Survey",
+                        "Botanifish Research",
                         90,
                         "Class B",
                         pts,

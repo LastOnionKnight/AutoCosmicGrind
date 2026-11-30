@@ -96,7 +96,8 @@ public class AutoHookIntegration
         // 2. Search for mission name substring
         if (!string.IsNullOrWhiteSpace(missionName))
         {
-            match = presets.FirstOrDefault(p => p.Contains(missionName, StringComparison.OrdinalIgnoreCase));
+            string clean = missionName.Replace("\uE0BE", "").Trim();
+            match = presets.FirstOrDefault(p => p.Contains(clean, StringComparison.OrdinalIgnoreCase));
             if (match != null) return match;
         }
 

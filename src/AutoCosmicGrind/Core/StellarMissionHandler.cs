@@ -49,150 +49,85 @@ public class StellarMissionHandler
         }
     }
 
-    // Well-known Dawntrail Cosmic Exploration missions
+    // 6 Canonical Cosmic Exploration Fishing Waters on Planet Auxesia
+    public static readonly Vector3 PondBotanifish = new(570.18f, 186.61f, 768.71f);
+    public static readonly Vector3 FaceBotanifish = new(575.00f, 186.61f, 775.00f);
+
+    public static readonly Vector3 PondFullBloom = new(-215.00f, 57.00f, -467.00f);
+    public static readonly Vector3 FaceFullBloom = new(-215.00f, 57.00f, -460.00f);
+
+    public static readonly Vector3 PondTimberpond = new(-685.48f, 57.15f, 448.15f);
+    public static readonly Vector3 FaceTimberpond = new(-684.29f, 57.14f, 449.44f);
+
+    public static readonly Vector3 PondAquaculture = new(-718.85f, 57.17f, 429.20f);
+    public static readonly Vector3 FaceAquaculture = new(-720.61f, 57.15f, 429.68f);
+
+    public static readonly Vector3 PondMechanism = new(-714.26f, 57.07f, 400.39f);
+    public static readonly Vector3 FaceMechanism = new(-715.62f, 57.07f, 398.90f);
+
+    public static readonly Vector3 PondStratostone = new(-715.00f, 57.00f, 415.00f);
+    public static readonly Vector3 FaceStratostone = new(-716.00f, 57.00f, 416.00f);
+
+    // Complete mapping of all 28 Cosmic Exploration Fisher Missions (1650-1677) + Mecha-Ops
     public static readonly Dictionary<ushort, MissionInfo> KnownMissions = new()
     {
-        [1663] = new MissionInfo(
-            1663,
-            "Emerald Springs Specimen Survey",
-            18, // FSH
-            100,
-            new Vector3(-685.48f, 57.15f, 448.15f),
-            new Vector3(-684.29f, 57.14f, 449.44f),
-            48083, // Auxesia Bait
-            "AH6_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"
-        ),
-        [1664] = new MissionInfo(
-            1664,
-            "Aquatic Mechanism Operational Survey",
-            18,
-            100,
-            new Vector3(-215.0f, 57.0f, -467.0f), // Full Bloom Fountain
-            new Vector3(-215.0f, 57.0f, -460.0f),
-            48083,
-            string.Empty
-        ),
-        [1670] = new MissionInfo(
-            1670,
-            "Freshwater Arthrolure Testing",
-            18,
-            100,
-            new Vector3(-215.0f, 57.0f, -467.0f), // Full Bloom Fountain
-            new Vector3(-215.0f, 57.0f, -460.0f),
-            48083,
-            string.Empty
-        ),
-        [1665] = new MissionInfo(
-            1665,
-            "Valuable Northern-central Specimens",
-            18,
-            100,
-            new Vector3(-685.48f, 57.15f, 448.15f),
-            new Vector3(-684.29f, 57.14f, 449.44f),
-            48083,
-            string.Empty
-        ),
-        [1666] = new MissionInfo(
-            1666,
-            "EX: Northern-central Specimen Survey",
-            18,
-            100,
-            new Vector3(-685.48f, 57.15f, 448.15f),
-            new Vector3(-684.29f, 57.14f, 449.44f),
-            48083,
-            string.Empty
-        ),
-        [1660] = new MissionInfo(
-            1660,
-            "Botanifish Research",
-            18,
-            90,
-            new Vector3(570.18f, 186.61f, 768.71f),
-            new Vector3(575.00f, 186.61f, 775.00f),
-            48083,
-            string.Empty
-        ),
-        [1658] = new MissionInfo(
-            1658,
-            "Sprouting Towerling Environmental Survey",
-            18,
-            90,
-            new Vector3(-685.48f, 57.15f, 448.15f),
-            new Vector3(-684.29f, 57.14f, 449.44f),
-            48083,
-            string.Empty
-        ),
-        [1659] = new MissionInfo(
-            1659,
-            "Cosmic Tarantula Testing",
-            18,
-            90,
-            new Vector3(570.18f, 186.61f, 768.71f),
-            new Vector3(575.00f, 186.61f, 775.00f),
-            48083,
-            string.Empty
-        ),
-        [1661] = new MissionInfo(
-            1661,
-            "Valuable Ruin Specimens",
-            18,
-            90,
-            new Vector3(570.18f, 186.61f, 768.71f),
-            new Vector3(575.00f, 186.61f, 775.00f),
-            48083,
-            string.Empty
-        ),
-        [1662] = new MissionInfo(
-            1662,
-            "Aquatic Flora Distribution Survey",
-            18,
-            90,
-            new Vector3(-685.48f, 57.15f, 448.15f),
-            new Vector3(-684.29f, 57.14f, 449.44f),
-            48083,
-            string.Empty
-        ),
-        [1650] = new MissionInfo(
-            1650,
-            "Aquaculture Impact Survey",
-            18,
-            10,
-            new Vector3(-683.17f, 56.18f, 410.53f),
-            new Vector3(-681.86f, 56.15f, 409.36f),
-            48083,
-            string.Empty
-        ),
-        [1651] = new MissionInfo(
-            1651,
-            "Timberpond Environmental Survey",
-            18,
-            10,
-            new Vector3(-714.26f, 57.07f, 400.39f),
-            new Vector3(-715.62f, 57.07f, 398.90f),
-            48083,
-            string.Empty
-        ),
-        [1671] = new MissionInfo(
-            1671,
-            "Large Aquatic Specimen Distribution Survey",
-            18,
-            50,
-            new Vector3(-718.85f, 57.17f, 429.20f),
-            new Vector3(-720.61f, 57.15f, 429.68f),
-            48083,
-            string.Empty
-        ),
-        [1657] = new MissionInfo(
-            1657,
-            "Valuable Southern-central Specimens",
-            18, // FSH
-            50,
-            new Vector3(-685.48f, 57.15f, 448.15f),
-            new Vector3(-684.29f, 57.14f, 449.44f),
-            48083, // Auxesia Bait
-            string.Empty
-        )
+        [1650] = new MissionInfo(1650, "Aquaculture Impact Survey", 18, 10, PondAquaculture, FaceAquaculture, 48083, string.Empty),
+        [1651] = new MissionInfo(1651, "Timberpond Specimen Survey", 18, 10, PondTimberpond, FaceTimberpond, 48083, string.Empty),
+        [1652] = new MissionInfo(1652, "Timberpond Environmental Survey", 18, 10, PondAquaculture, FaceAquaculture, 48083, string.Empty),
+        [1653] = new MissionInfo(1653, "Regular Base Resupply", 18, 10, PondTimberpond, FaceTimberpond, 48083, string.Empty),
+        [1654] = new MissionInfo(1654, "Large Aquatic Specimen Distribution Survey", 18, 50, PondAquaculture, FaceAquaculture, 48083, string.Empty),
+        [1655] = new MissionInfo(1655, "Auxesia Bait Suitability Testing", 18, 50, PondTimberpond, FaceTimberpond, 48083, string.Empty),
+        [1656] = new MissionInfo(1656, "Large Aquatic Specimen Collection", 18, 50, PondAquaculture, FaceAquaculture, 48083, string.Empty),
+        [1657] = new MissionInfo(1657, "Valuable Southern-central Specimens", 18, 50, PondTimberpond, FaceTimberpond, 48083, string.Empty),
+        [1658] = new MissionInfo(1658, "Sprouting Towerling Environmental Survey", 18, 90, PondBotanifish, FaceBotanifish, 48083, string.Empty),
+        [1659] = new MissionInfo(1659, "Cosmic Tarantula Testing", 18, 90, PondFullBloom, FaceFullBloom, 48083, string.Empty),
+        [1660] = new MissionInfo(1660, "Botanifish Research", 18, 90, PondBotanifish, FaceBotanifish, 48083, string.Empty),
+        [1661] = new MissionInfo(1661, "Valuable Ruin Specimens", 18, 90, PondFullBloom, FaceFullBloom, 48083, string.Empty),
+        [1662] = new MissionInfo(1662, "Aquatic Flora Distribution Survey", 18, 90, PondBotanifish, FaceBotanifish, 48083, string.Empty),
+        [1663] = new MissionInfo(1663, "Emerald Springs Specimen Survey", 18, 100, PondBotanifish, FaceBotanifish, 48083, string.Empty),
+        [1664] = new MissionInfo(1664, "Freshwater Arthrolure Testing", 18, 100, PondFullBloom, FaceFullBloom, 48083, string.Empty),
+        [1665] = new MissionInfo(1665, "Aquatic Mechanism Operational Survey", 18, 100, PondMechanism, FaceMechanism, 48083, string.Empty),
+        [1666] = new MissionInfo(1666, "Emerald Springs Environmental Survey", 18, 100, PondBotanifish, FaceBotanifish, 48083, string.Empty),
+        [1667] = new MissionInfo(1667, "Valuable Northern-central Specimens", 18, 100, PondFullBloom, FaceFullBloom, 48083, string.Empty),
+        [1668] = new MissionInfo(1668, "Aquatic Mechanism Distribution Survey", 18, 100, PondMechanism, FaceMechanism, 48083, string.Empty),
+        [1669] = new MissionInfo(1669, "EX: Northern-central Specimen Survey", 18, 100, PondFullBloom, FaceFullBloom, 48083, string.Empty),
+        [1670] = new MissionInfo(1670, "EX: Large Aquatic Organism Distribution Survey", 18, 100, PondMechanism, FaceMechanism, 48083, string.Empty),
+        [1671] = new MissionInfo(1671, "EX: Large Mutant Distribution Survey", 18, 100, PondFullBloom, FaceFullBloom, 48083, string.Empty),
+        [1672] = new MissionInfo(1672, "EX+: Full Bloom Fountain Specimen Survey", 18, 100, PondFullBloom, FaceFullBloom, 48083, string.Empty),
+        [1673] = new MissionInfo(1673, "EX+: Western Nervure Cultivation Survey", 18, 100, PondMechanism, FaceMechanism, 48083, string.Empty),
+        [1674] = new MissionInfo(1674, "EX+: Stratostone Shores Environmental Survey", 18, 100, PondStratostone, FaceStratostone, 48083, string.Empty),
+        [1675] = new MissionInfo(1675, "Master: Botanifish Diversity Survey", 18, 100, PondBotanifish, FaceBotanifish, 48083, string.Empty),
+        [1676] = new MissionInfo(1676, "Master: Botanifish Ecosystem Survey", 18, 100, PondBotanifish, FaceBotanifish, 48083, string.Empty),
+        [1677] = new MissionInfo(1677, "Master: Legendary Botanifish Survey", 18, 100, PondBotanifish, FaceBotanifish, 48083, string.Empty),
+        [1698] = new MissionInfo(1698, "Luminescent Aquatic Flora", 18, 100, PondMechanism, FaceMechanism, 48083, string.Empty),
+        [1699] = new MissionInfo(1699, "Incense Materials", 18, 100, PondFullBloom, FaceFullBloom, 48083, string.Empty)
     };
+
+    public static (Vector3 Spot, Vector3 Face) ResolvePondFromMarker(int x, int y)
+    {
+        // Botanifish / Emerald Springs: near (1607, 1791) or (1698, 1594)
+        if (x > 1400 && y > 1500)
+            return (PondBotanifish, FaceBotanifish);
+
+        // Full Bloom Fountain / Northern: near (792, 568) or (420, 482)
+        if (y < 800)
+            return (PondFullBloom, FaceFullBloom);
+
+        // Timberpond / Southern-central: near (954, 1665)
+        if (x > 800 && y > 1400)
+            return (PondTimberpond, FaceTimberpond);
+
+        // Aquaculture: near (1554, 1074)
+        if (x > 1300 && y < 1400)
+            return (PondAquaculture, FaceAquaculture);
+
+        // Stratostone Shores: near (340, 1654)
+        if (x < 500 && y > 1400)
+            return (PondStratostone, FaceStratostone);
+
+        // Default to Western Nervure / Mechanism
+        return (PondMechanism, FaceMechanism);
+    }
 
     public static MissionInfo GetMissionInfo(ushort missionId)
     {
@@ -215,14 +150,38 @@ public class StellarMissionHandler
             );
         }
 
-        // Dynamic fallback for any other Auxesia Fisher mission
+        // Dynamic resolution from Lumina game data if not in static dictionary
+        string name = $"Stellar Mission #{missionId}";
+        try
+        {
+            var sheet = Plugin.Data.GetExcelSheet<Lumina.Excel.Sheets.WKSMissionUnit>();
+            if (sheet != null && sheet.TryGetRow(missionId, out var row))
+            {
+                name = row.Name.ExtractText().Replace("\uE0BE", "").Trim();
+                foreach (var todo in row.MissionToDo)
+                {
+                    if (todo.IsValid && todo.Value.MapMarker.IsValid)
+                    {
+                        var marker = todo.Value.MapMarker.Value;
+                        var pond = ResolvePondFromMarker(marker.X, marker.Y);
+                        return new MissionInfo(missionId, name, 18, 100, pond.Spot, pond.Face, 48083, string.Empty);
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, $"Failed to dynamically resolve mission #{missionId} from Lumina.");
+        }
+
+        // Safe fallback to Botanifish pond
         return new MissionInfo(
             missionId,
-            $"Stellar Mission #{missionId}",
+            name,
             18,
             100,
-            new Vector3(-685.48f, 57.15f, 448.15f),
-            new Vector3(-684.29f, 57.14f, 449.44f),
+            PondBotanifish,
+            FaceBotanifish,
             48083,
             string.Empty
         );
@@ -446,10 +405,8 @@ public class StellarMissionHandler
         get
         {
             var id = ActiveMissionId;
-            if (id != 0 && KnownMissions.TryGetValue(id, out var info))
-                return info.Name;
             if (id != 0)
-                return $"Stellar Mission #{id}";
+                return GetMissionInfo(id).Name;
             return "None";
         }
     }
