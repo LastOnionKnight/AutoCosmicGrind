@@ -36,6 +36,7 @@ public sealed class Plugin : IDalamudPlugin
     public static GlassworkHost GlassworkHost { get; private set; } = null!;
     public static VnavmeshIpc Vnavmesh { get; private set; } = null!;
     public static AutoHookIntegration AutoHook { get; private set; } = null!;
+    public static ArtisanIntegration Artisan { get; private set; } = null!;
     public static GatheringStateMachine StateMachine { get; private set; } = null!;
     public static StellarMissionHandler StellarMissions { get; private set; } = null!;
     public static MechaOpsHandler MechaOps { get; private set; } = null!;
@@ -49,6 +50,7 @@ public sealed class Plugin : IDalamudPlugin
         Config = Configuration.Load();
         Vnavmesh = new VnavmeshIpc();
         AutoHook = new AutoHookIntegration();
+        Artisan = new ArtisanIntegration(pluginInterface);
         StellarMissions = new StellarMissionHandler();
         MechaOps = new MechaOpsHandler();
 

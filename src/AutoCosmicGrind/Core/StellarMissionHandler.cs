@@ -448,6 +448,20 @@ public class StellarMissionHandler
         return false;
     }
 
+    public static ushort GetRecipeForMission(ushort missionId)
+    {
+        try
+        {
+            var sheet = Plugin.Data?.GetExcelSheet<Lumina.Excel.Sheets.WKSMissionUnit>();
+            if (sheet != null && sheet.TryGetRow(missionId, out var row))
+            {
+                return (ushort)row.WKSMissionRecipe.RowId;
+            }
+        }
+        catch { }
+        return 0;
+    }
+
     public unsafe bool ReportMission()
     {
         try

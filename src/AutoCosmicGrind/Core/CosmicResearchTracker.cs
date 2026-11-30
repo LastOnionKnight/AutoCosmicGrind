@@ -196,6 +196,8 @@ public static class CosmicResearchTracker
     {
         // Find dataset that is in progress (needs points)
         var neededDataset = progress.Datasets.FirstOrDefault(d => d.IsAvailable && !d.IsCompleted && d.RemainingNeeded > 0);
+        string dsName = neededDataset?.Name ?? "General Dataset";
+        int remaining = neededDataset?.RemainingNeeded ?? 20;
 
         if (progress.ClassInfo.IsGatherer)
         {
@@ -206,97 +208,121 @@ public static class CosmicResearchTracker
                 {
                     if (neededDataset != null && neededDataset.Index == 0) // Dataset I
                     {
-                        int pts = 15;
-                        int runs = (int)Math.Ceiling((double)neededDataset.RemainingNeeded / pts);
-                        return new RelicMissionRecommendation(
-                            1650,
-                            "Aquaculture Impact Survey",
-                            10,
-                            "Class D",
-                            pts,
-                            neededDataset.Name,
-                            runs,
-                            $"Novice Class D mission: Awards +{pts} {neededDataset.Name} per turn-in (~{runs} runs needed)."
-                        );
+                        return CreateRecommendation(1650, dsName, remaining, "Aquaculture Impact Survey", "Novice Class D mission.");
                     }
                     else if (neededDataset != null && neededDataset.Index == 2) // Dataset III
                     {
-                        int pts = 42;
-                        int runs = (int)Math.Ceiling((double)neededDataset.RemainingNeeded / pts);
-                        return new RelicMissionRecommendation(
-                            1671,
-                            "Large Aquatic Specimen Distribution Survey",
-                            50,
-                            "Class C",
-                            pts,
-                            neededDataset.Name,
-                            runs,
-                            $"Novice Class C mission: Awards +{pts} {neededDataset.Name} per turn-in (~{runs} runs needed)."
-                        );
+                        return CreateRecommendation(1671, dsName, remaining, "Large Aquatic Specimen Distribution Survey", "Novice Class C mission.");
                     }
                     else // Dataset II or general
                     {
-                        int pts = 23;
-                        int runs = neededDataset != null ? (int)Math.Ceiling((double)neededDataset.RemainingNeeded / pts) : 1;
-                        return new RelicMissionRecommendation(
-                            1657,
-                            "Valuable Southern-central Specimens",
-                            50,
-                            "Class C",
-                            pts,
-                            neededDataset?.Name ?? "Cosmic Fisher II",
-                            runs,
-                            $"Novice Class C mission: Awards +{pts} Cosmic Fisher II per turn-in (~{runs} runs needed)."
-                        );
+                        return CreateRecommendation(1657, dsName, remaining, "Valuable Southern-central Specimens", "Novice Class C mission.");
                     }
                 }
                 else if (progress.CurrentStage <= 16) // Apprentice tier (Stages 9-16): Class B unlocked
                 {
-                    int pts = 25;
-                    int runs = neededDataset != null ? (int)Math.Ceiling((double)neededDataset.RemainingNeeded / pts) : 1;
-                    return new RelicMissionRecommendation(
-                        1660,
-                        "Botanifish Research",
-                        90,
-                        "Class B",
-                        pts,
-                        neededDataset?.Name ?? "Apprentice Datasets",
-                        runs,
-                        $"Apprentice Class B mission: Optimal mid-tier progression (~{runs} runs needed)."
-                    );
+                    return CreateRecommendation(1660, dsName, remaining, "Botanifish Research", "Apprentice Class B mission: Optimal mid-tier progression.");
                 }
                 else // Journeyman / Expert tier (Stages 17+): Class A unlocked
                 {
-                    int pts = 17;
-                    int runs = neededDataset != null ? (int)Math.Ceiling((double)neededDataset.RemainingNeeded / pts) : 1;
-                    return new RelicMissionRecommendation(
-                        1663,
-                        "Emerald Springs Specimen Survey",
-                        100,
-                        "Class A",
-                        pts,
-                        neededDataset?.Name ?? "Expert Datasets",
-                        runs,
-                        $"Expert Class A mission: Highest yield and +49 Lunar Token Gold Bonus."
-                    );
+                    return CreateRecommendation(1663, dsName, remaining, "Emerald Springs Specimen Survey", "Expert Class A mission: Highest yield and Lunar Token bonus.");
                 }
             }
-            else // Miner / Botanist
+            else if (progress.ClassInfo.Index == 8) // Miner
             {
-                return new RelicMissionRecommendation(
-                    1663,
-                    "Auxesia Geological Survey",
-                    100,
-                    "Class A",
-                    15,
-                    neededDataset?.Name ?? "General Dataset",
-                    neededDataset != null ? (int)Math.Ceiling((double)neededDataset.RemainingNeeded / 15) : 1,
-                    "Optimal Class A gathering route for high-tier relic dataset rewards."
-                );
+                if (progress.CurrentStage <= 8)
+                {
+                    ushort mId = (ushort)(neededDataset?.Index == 0 ? 361 : (neededDataset?.Index == 1 ? 368 : 371));
+                    return CreateRecommendation(mId, dsName, remaining, "Hub Vicinity Survey", "Novice mining gathering route.");
+                }
+                else if (progress.CurrentStage <= 16)
+                {
+                    ushort mId = (ushort)(neededDataset?.Index == 1 ? 378 : 374);
+                    return CreateRecommendation(mId, dsName, remaining, "Outer Sector Survey", "Apprentice Class B mining survey.");
+                }
+                else
+                {
+                    ushort mId = (ushort)(neededDataset?.Index >= 2 ? 387 : 382);
+                    return CreateRecommendation(mId, dsName, remaining, "Alloy Processing Materials", "Expert Class A mining operation.");
+                }
+            }
+            else if (progress.ClassInfo.Index == 9) // Botanist
+            {
+                if (progress.CurrentStage <= 8)
+                {
+                    ushort mId = (ushort)(neededDataset?.Index == 0 ? 406 : (neededDataset?.Index == 1 ? 413 : 416));
+                    return CreateRecommendation(mId, dsName, remaining, "Hub Vicinity Survey", "Novice botanist harvesting route.");
+                }
+                else if (progress.CurrentStage <= 16)
+                {
+                    ushort mId = (ushort)(neededDataset?.Index == 1 ? 423 : 419);
+                    return CreateRecommendation(mId, dsName, remaining, "Outer Sector Survey", "Apprentice Class B harvesting survey.");
+                }
+                else
+                {
+                    ushort mId = (ushort)(neededDataset?.Index >= 2 ? 432 : 427);
+                    return CreateRecommendation(mId, dsName, remaining, "Tanning Agents", "Expert Class A botanical survey.");
+                }
+            }
+        }
+        else if (progress.ClassInfo.IsCrafter) // CRP, BSM, ARM, GSM, LTW, WVR, ALC, CUL
+        {
+            ushort baseId = (ushort)((progress.ClassInfo.Index * 45) + 1);
+
+            if (progress.CurrentStage <= 8)
+            {
+                ushort offset = (ushort)(neededDataset?.Index == 0 ? 0 : 6);
+                ushort mId = (ushort)(baseId + offset);
+                return CreateRecommendation(mId, dsName, remaining, $"{progress.ClassInfo.Name} Fieldwork Provision", "Novice synthesis mission.");
+            }
+            else if (progress.CurrentStage <= 16)
+            {
+                ushort mId = (ushort)(baseId + 13);
+                return CreateRecommendation(mId, dsName, remaining, $"{progress.ClassInfo.Name} Technical Testing", "Apprentice Class B synthesis mission.");
+            }
+            else
+            {
+                ushort offset = (ushort)(neededDataset?.Index >= 2 ? 26 : 21);
+                ushort mId = (ushort)(baseId + offset);
+                return CreateRecommendation(mId, dsName, remaining, $"High-grade {progress.ClassInfo.Name} Production", "Expert Class A / EX synthesis mission.");
             }
         }
 
         return null;
+    }
+
+    private static RelicMissionRecommendation CreateRecommendation(ushort missionId, string targetDataset, int neededRemaining, string fallbackName, string description)
+    {
+        string name = fallbackName;
+        int level = 90;
+        string tier = "Class B";
+
+        try
+        {
+            var sheet = Plugin.Data?.GetExcelSheet<Lumina.Excel.Sheets.WKSMissionUnit>();
+            if (sheet != null && sheet.TryGetRow(missionId, out var row))
+            {
+                var rowName = row.Name.ExtractText();
+                if (!string.IsNullOrEmpty(rowName)) name = rowName;
+                level = row.LevelGroup switch { 1 => 10, 2 => 50, 3 => 90, _ => 100 };
+                tier = row.LevelGroup switch { 1 => "Class D", 2 => "Class C", 3 => "Class B", 4 => "Class A", 5 => "EX", 6 => "EX+", _ => "Special" };
+            }
+        }
+        catch { }
+
+        int pts = tier == "Class A" ? 17 : (tier == "Class B" ? 25 : 20);
+        int runs = (int)Math.Ceiling((double)Math.Max(1, neededRemaining) / pts);
+
+        return new RelicMissionRecommendation(
+            missionId,
+            name,
+            level,
+            tier,
+            pts,
+            targetDataset,
+            runs,
+            $"{tier} mission: Awards +{pts} {targetDataset} per turn-in (~{runs} runs needed). {description}"
+        );
     }
 
     private static string RomanNumeral(int n) => n switch

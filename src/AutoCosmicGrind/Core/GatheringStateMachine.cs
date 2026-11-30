@@ -16,6 +16,7 @@ public enum BotState
     Navigating,
     Interacting,
     Gathering,
+    Crafting,
     TurningIn,
     ReturningToBase,
     DebriefingResearch,
@@ -165,6 +166,10 @@ public class GatheringStateMachine
                 ProcessGathering();
                 break;
 
+            case BotState.Crafting:
+                ProcessCrafting(player);
+                break;
+
             case BotState.TurningIn:
                 ProcessTurningIn();
                 break;
@@ -240,13 +245,33 @@ public class GatheringStateMachine
                     return;
                 }
             }
-            else // Miner (16) or Botanist (17)
+            else if (player.ClassJob.RowId == 16 || player.ClassJob.RowId == 17) // Miner (16) or Botanist (17)
             {
                 var targetNode = Tracker.GetNextNode(playerPos, Plugin.Config.NodeSearchRadius, Plugin.Config.TargetItemFilter);
                 if (targetNode != null)
                 {
                     currentTargetNode = targetNode;
                     StartNavigation(targetNode.Position, isFishing: false, targetNode.Name.TextValue);
+                    return;
+                }
+            }
+            else // Crafters (CRP 8, BSM 9, ARM 10, GSM 11, LTW 12, WVR 13, ALC 14, CUL 15)
+            {
+                ushort recipeId = StellarMissionHandler.GetRecipeForMission(activeId);
+                if (recipeId != 0)
+                {
+                    Plugin.Vnavmesh.Stop();
+                    if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
+                        Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
+                    {
+                        Dismount();
+                        StatusMessage = "Dismounting to craft...";
+                        return;
+                    }
+
+                    LogManager.Mission($"Starting synthesis for Mission #{activeId} (Recipe #{recipeId}) via Artisan...");
+                    Plugin.Artisan.CraftItem(recipeId, 1);
+                    TransitionTo(BotState.Crafting, $"Synthesizing {Plugin.StellarMissions.ActiveMissionName} via Artisan...");
                     return;
                 }
             }
@@ -283,6 +308,11 @@ public class GatheringStateMachine
                         if (Plugin.Config.AutoSelectBestRelicMission)
                         {
                             var prog = CosmicResearchTracker.GetProgress(Plugin.Config.SelectedResearchClass);
+                            // Auto-switch to selected class if player is on a different class! (ADT style)
+                            if (player.ClassJob.RowId != prog.ClassInfo.JobId)
+                            {
+                                JobSwitcher.SwitchToJob((byte)prog.ClassInfo.JobId);
+                            }
                             var rec = CosmicResearchTracker.GetRecommendedMission(prog);
                             if (rec != null)
                                 missionToStart = rec.MissionId;
@@ -907,6 +937,34 @@ public class GatheringStateMachine
 
         AddonHandler.ProcessGatheringCycle();
         StatusMessage = "Extracting cosmic materials...";
+    }
+
+    private void ProcessCrafting(IPlayerCharacter player)
+    {
+        // 1. If mission score requirement is met or mission complete, finish crafting and turn in!
+        if (Plugin.StellarMissions.IsActiveMissionComplete)
+        {
+            Plugin.Artisan.StopCrafting();
+            TransitionTo(BotState.TurningIn, "Crafting complete! Reporting mission...");
+            return;
+        }
+
+        // 2. While actively synthesizing, stay in Crafting state
+        if (Plugin.Artisan.IsCrafting() || Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Crafting])
+        {
+            StatusMessage = $"Crafting {Plugin.StellarMissions.ActiveMissionName} (Score: {Plugin.StellarMissions.ActiveMissionScore})...";
+            return;
+        }
+
+        // 3. If Artisan stopped and score is achieved
+        var activeId = Plugin.StellarMissions.ActiveMissionId;
+        if (activeId != 0)
+        {
+            TransitionTo(BotState.TurningIn, "Synthesis finished. Submitting report...");
+            return;
+        }
+
+        TransitionTo(BotState.Scanning, "Scanning for next objective...");
     }
 
     private void ProcessTurningIn()

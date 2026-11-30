@@ -158,6 +158,13 @@ public class MainWindow : Window
                     pillText = new Vector4(0.40f, 1.0f, 0.60f, 1.0f);
                     detailText = "Extracting cosmic items...";
                     break;
+                case BotState.Crafting:
+                    pillLabel = "Crafting";
+                    pillBg = new Vector4(0.85f, 0.45f, 0.20f, 0.25f);
+                    pillBorder = new Vector4(1.0f, 0.60f, 0.25f, 0.65f);
+                    pillText = new Vector4(1.0f, 0.75f, 0.40f, 1.0f);
+                    detailText = sm.StatusMessage;
+                    break;
                 case BotState.Navigating:
                     pillLabel = "Navigating";
                     pillBg = new Vector4(0.18f, 0.55f, 0.95f, 0.25f);
@@ -540,6 +547,22 @@ public class MainWindow : Window
         float bTextW = ImGui.CalcTextSize(bonusText).X;
         dl.AddText(rCur + new Vector2(availW - bTextW - 12.0f, 8), ImGui.GetColorU32(new Vector4(0.85f, 0.45f, 0.95f, 1f)), bonusText);
 
+        var localPlayer = Plugin.Objects.LocalPlayer;
+        if (localPlayer != null && localPlayer.ClassJob.RowId != progress.ClassInfo.JobId)
+        {
+            ImGui.SetCursorScreenPos(rCur + new Vector2(availW - bTextW - 140.0f, 6));
+            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.20f, 0.45f, 0.85f, 0.75f));
+            if (ImGui.Button($"🔁 Equip {progress.ClassInfo.Abbreviation}##switchJobBtn", new Vector2(120, 20)))
+            {
+                JobSwitcher.SwitchToJob((byte)progress.ClassInfo.JobId);
+            }
+            ImGui.PopStyleColor();
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.SetTooltip($"Equip player gearset for {progress.ClassInfo.Name} (Job ID: {progress.ClassInfo.JobId})");
+            }
+        }
+
         // Analytical Task Subtitle
         string taskSub = progress.IsCompleted
             ? "Data analysis for Auxesia has been completed. Marvelous work!"
@@ -614,6 +637,11 @@ public class MainWindow : Window
                 ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.20f, 0.60f, 0.95f, 0.85f));
                 if (ImGui.Button("Initiate Best Mission##recBtn", new Vector2(158, 24)))
                 {
+                    var player = Plugin.Objects.LocalPlayer;
+                    if (player != null && player.ClassJob.RowId != progress.ClassInfo.JobId)
+                    {
+                        JobSwitcher.SwitchToJob((byte)progress.ClassInfo.JobId);
+                    }
                     Plugin.StellarMissions.InitiateMission(rec.MissionId);
                     cfg.IsRunning = true;
                     cfg.Save();
@@ -621,7 +649,7 @@ public class MainWindow : Window
                 ImGui.PopStyleColor();
                 if (ImGui.IsItemHovered())
                 {
-                    ImGui.SetTooltip($"Initiate {rec.MissionName} and start the autonomous gathering/fishing loop.");
+                    ImGui.SetTooltip($"Initiate {rec.MissionName} and start the autonomous loop (auto-equips {progress.ClassInfo.Abbreviation} if needed).");
                 }
             }
         }
