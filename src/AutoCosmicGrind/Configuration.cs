@@ -50,7 +50,7 @@ public class Configuration : IPluginConfiguration
 
     // Planetary Mecha-Ops Handling
     public Core.MechaOpHandling MechaOpBehavior { get; set; } = Core.MechaOpHandling.AutoAccept;
-    public bool PauseGrindDuringMechaOp { get; set; } = true;
+    public bool PauseGrindDuringMechaOp { get; set; } = false;
 
     // Telemetry / Session Stats
     public int TotalNodesGathered { get; set; } = 0;

@@ -23,13 +23,17 @@ public class MechaOpsHandler
             var mgr = WKSManager.Instance();
             if (mgr == null) return false;
 
-            // Check Mecha Event Module
+            // Check Mecha Event Module for active event flags
             if (mgr->MechaEventModule != null && mgr->MechaEventModule->CurrentEvent != null)
-                return true;
-
-            // Check State FATE indicators
-            if (mgr->State.CurrentFateId != 0 || mgr->State.CurrentFateControlRowId != 0)
-                return true;
+            {
+                var ev = mgr->MechaEventModule->CurrentEvent;
+                if (ev->Flags.HasFlag(WKSMechaEventFlag.IsEventActive) ||
+                    ev->Flags.HasFlag(WKSMechaEventFlag.PilotRegistrationOpen) ||
+                    ev->Flags.HasFlag(WKSMechaEventFlag.GroundSupportTeleportOpen))
+                {
+                    return true;
+                }
+            }
 
             return false;
         }
@@ -80,12 +84,12 @@ public class MechaOpsHandler
             prompt = addon->PromptText->NodeText.ToString();
         }
 
-        // Check if this SelectYesno is related to Mecha-Op / Emergency Mission
-        bool isMechaPrompt = IsMechaOpActive ||
-                             prompt.Contains("mecha", StringComparison.OrdinalIgnoreCase) ||
-                             prompt.Contains("emergency", StringComparison.OrdinalIgnoreCase) ||
-                             prompt.Contains("operation", StringComparison.OrdinalIgnoreCase) ||
-                             prompt.Contains("pilot", StringComparison.OrdinalIgnoreCase);
+        // Check if this SelectYesno is explicitly related to Mecha-Op / Emergency Mission
+        bool isMechaPrompt = !string.IsNullOrWhiteSpace(prompt) &&
+                             (prompt.Contains("mecha", StringComparison.OrdinalIgnoreCase) ||
+                              prompt.Contains("emergency", StringComparison.OrdinalIgnoreCase) ||
+                              prompt.Contains("operation", StringComparison.OrdinalIgnoreCase) ||
+                              prompt.Contains("pilot", StringComparison.OrdinalIgnoreCase));
 
         if (!isMechaPrompt) return;
 

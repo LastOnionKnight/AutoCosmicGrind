@@ -185,16 +185,17 @@ public class StellarMissionHandler
             if (mgr == null) return false;
             if (mgr->State.CurrentMission.MissionUnitRowId == 0) return false;
 
-            // 1. Score achieved
-            if (mgr->State.CurrentMission.ScoreUInt > 0)
+            // 1. Score achieved meeting or exceeding target
+            if (mgr->State.CurrentMission.ScoreUInt >= (uint)Math.Max(1, Plugin.Config.TargetScorePerMission))
                 return true;
 
             // 2. Rank reached Bronze (1), Silver (2), or Gold (3)
-            if ((int)mgr->State.CurrentMission.Rank >= 1)
+            var rank = (int)mgr->State.CurrentMission.Rank;
+            if (rank >= 1 && rank <= 3)
                 return true;
 
-            // 3. Collected required specimens
-            if (mgr->State.CurrentMission.CollectedIndividual > 0 || mgr->State.CurrentMission.CollectedTotal > 0)
+            // 3. Collected required specimens in THIS mission run
+            if (mgr->State.CurrentMission.CollectedIndividual > 0)
                 return true;
 
             return false;

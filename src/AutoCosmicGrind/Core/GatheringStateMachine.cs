@@ -11,6 +11,7 @@ public enum BotState
     Disabled,
     Idle,
     Scanning,
+    Mounting,
     Navigating,
     Interacting,
     Gathering,
@@ -101,6 +102,10 @@ public class GatheringStateMachine
                 ProcessScanning(player.Position);
                 break;
 
+            case BotState.Mounting:
+                ProcessMounting();
+                break;
+
             case BotState.Navigating:
                 ProcessNavigating(player.Position);
                 break;
@@ -155,30 +160,20 @@ public class GatheringStateMachine
                 float dist = Vector3.Distance(playerPos, mission.FishingSpot);
                 if (dist > 3.0f)
                 {
-                    currentDestination = mission.FishingSpot;
-                    isNavigatingToFishingSpot = true;
-                    lastNavPosition = playerPos;
-                    lastNavProgressTime = DateTime.UtcNow;
-
-                    Plugin.Log.Info($"[Auto Cosmic Grind] Moving to fishing spot ({mission.FishingSpot.X:F1}, {mission.FishingSpot.Y:F1}, {mission.FishingSpot.Z:F1}) for {mission.Name} (Distance: {dist:F1}m)");
-                    if (Plugin.Vnavmesh.MoveTo(mission.FishingSpot, fly: Plugin.Config.AutoFly))
-                    {
-                        TransitionTo(BotState.Navigating, $"Pathing to {mission.Name} ({dist:F1}m)");
-                        return;
-                    }
+                    StartNavigation(mission.FishingSpot, isFishing: true, mission.Name);
+                    return;
                 }
                 else
                 {
-                    // Check if mission is complete before casting
-                    if (Plugin.StellarMissions.IsActiveMissionComplete)
+                    // Already at fishing spot
+                    Plugin.Vnavmesh.Stop();
+                    if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
                     {
-                        Plugin.AutoHook.StopFishing();
-                        TransitionTo(BotState.TurningIn, "Mission complete! Turning in...");
+                        Dismount();
+                        StatusMessage = "At fishing spot. Dismounting...";
                         return;
                     }
 
-                    // Already at fishing spot
-                    Plugin.Vnavmesh.Stop();
                     Plugin.StellarMissions.FacePosition(mission.FacePosition);
                     Plugin.AutoHook.ApplyPreset(mission.AutoHookPreset);
                     Plugin.AutoHook.StartAutoHook();
@@ -192,15 +187,8 @@ public class GatheringStateMachine
                 if (targetNode != null)
                 {
                     currentTargetNode = targetNode;
-                    isNavigatingToFishingSpot = false;
-                    lastNavPosition = playerPos;
-                    lastNavProgressTime = DateTime.UtcNow;
-
-                    if (Plugin.Vnavmesh.MoveTo(targetNode.Position, fly: Plugin.Config.AutoFly))
-                    {
-                        TransitionTo(BotState.Navigating, $"Pathing to cosmic node: {targetNode.Name.TextValue}");
-                        return;
-                    }
+                    StartNavigation(targetNode.Position, isFishing: false, targetNode.Name.TextValue);
+                    return;
                 }
             }
         }
@@ -244,14 +232,8 @@ public class GatheringStateMachine
                 // If at distance from base counter, return to base counter!
                 if (Plugin.Config.ReturnToBaseAfterTurnIn && Vector3.Distance(playerPos, StellarMissionHandler.AuxesiaBaseSpot) > 10.0f)
                 {
-                    currentDestination = StellarMissionHandler.AuxesiaBaseSpot;
-                    lastNavPosition = playerPos;
-                    lastNavProgressTime = DateTime.UtcNow;
-                    if (Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly))
-                    {
-                        TransitionTo(BotState.ReturningToBase, "Pathing back to Stellar Mission Counter...");
-                        return;
-                    }
+                    StartNavigation(StellarMissionHandler.AuxesiaBaseSpot, isFishing: false, "Stellar Mission Counter");
+                    return;
                 }
             }
 
@@ -268,18 +250,125 @@ public class GatheringStateMachine
         }
 
         currentTargetNode = node;
-        isNavigatingToFishingSpot = false;
-        lastNavPosition = playerPos;
-        lastNavProgressTime = DateTime.UtcNow;
+        StartNavigation(node.Position, isFishing: false, node.Name.TextValue);
+    }
 
-        if (Plugin.Vnavmesh.MoveTo(node.Position, fly: Plugin.Config.AutoFly))
+    public unsafe bool TryMount()
+    {
+        if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+            return true;
+
+        if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Casting] ||
+            Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] ||
+            Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas])
+            return false;
+
+        Plugin.Vnavmesh.Stop();
+
+        var am = FFXIVClientStructs.FFXIV.Client.Game.ActionManager.Instance();
+        if (am != null)
         {
-            TransitionTo(BotState.Navigating, $"Moving to {node.Name.TextValue} ({Vector3.Distance(playerPos, node.Position):F1}m)");
+            // GeneralAction 9 = Mount Roulette
+            am->UseAction(FFXIVClientStructs.FFXIV.Client.Game.ActionType.GeneralAction, 9);
         }
         else
         {
-            Tracker.BlacklistNode(node.EntityId, 10.0);
-            StatusMessage = "Pathfinding failed for node. Retrying...";
+            Plugin.CommandManager.ProcessCommand("/gaction \"Mount Roulette\"");
+        }
+        return true;
+    }
+
+    public unsafe void Dismount()
+    {
+        if (!Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+            return;
+
+        Plugin.Vnavmesh.Stop();
+
+        var am = FFXIVClientStructs.FFXIV.Client.Game.ActionManager.Instance();
+        if (am != null)
+        {
+            am->UseAction(FFXIVClientStructs.FFXIV.Client.Game.ActionType.GeneralAction, 9);
+        }
+        else
+        {
+            Plugin.CommandManager.ProcessCommand("/dismount");
+        }
+    }
+
+    private unsafe void StartNavigation(Vector3 destination, bool isFishing, string targetName)
+    {
+        var player = Plugin.Objects.LocalPlayer;
+        if (player == null) return;
+
+        currentDestination = destination;
+        isNavigatingToFishingSpot = isFishing;
+        lastNavPosition = player.Position;
+        lastNavProgressTime = DateTime.UtcNow;
+
+        float dist = Vector3.Distance(player.Position, destination);
+
+        // If far enough and AutoFly enabled, ensure player is mounted before takeoff
+        if (dist > 15.0f && Plugin.Config.AutoFly && !Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+        {
+            if (TryMount())
+            {
+                TransitionTo(BotState.Mounting, $"Mounting up to fly to {targetName} ({dist:F1}m)...");
+                return;
+            }
+        }
+
+        // Move immediately if already mounted or close by
+        Plugin.Log.Info($"[Auto Cosmic Grind] Moving to {targetName} ({destination.X:F1}, {destination.Y:F1}, {destination.Z:F1}), distance: {dist:F1}m, fly: {Plugin.Config.AutoFly}");
+        if (Plugin.Vnavmesh.MoveTo(destination, fly: Plugin.Config.AutoFly))
+        {
+            TransitionTo(BotState.Navigating, $"Pathing to {targetName} ({dist:F1}m)");
+        }
+        else
+        {
+            StatusMessage = $"Pathfinding failed for {targetName}.";
+        }
+    }
+
+    private unsafe void ProcessMounting()
+    {
+        var player = Plugin.Objects.LocalPlayer;
+        if (player == null) return;
+
+        var now = DateTime.UtcNow;
+
+        // Check if mounted
+        if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+        {
+            float dist = Vector3.Distance(player.Position, currentDestination);
+            Plugin.Log.Info($"[Auto Cosmic Grind] Mount confirmed! Initiating 3D flight to ({currentDestination.X:F1}, {currentDestination.Y:F1}, {currentDestination.Z:F1}) ({dist:F1}m)...");
+            if (Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly))
+            {
+                TransitionTo(BotState.Navigating, $"Flying to destination ({dist:F1}m)");
+                return;
+            }
+        }
+
+        // If currently casting mount, wait
+        if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Casting])
+        {
+            StatusMessage = "Mounting up...";
+            return;
+        }
+
+        // Timeout check (3.5 seconds)
+        if ((now - stateEnteredTime).TotalSeconds > 3.5)
+        {
+            Plugin.Log.Warning("[Auto Cosmic Grind] Mounting timed out or unavailable. Moving on foot...");
+            Plugin.Vnavmesh.MoveTo(currentDestination, fly: false);
+            TransitionTo(BotState.Navigating, "Pathing on foot...");
+            return;
+        }
+
+        // If not casting and not mounted, try mounting again after brief pause
+        if ((now - stateEnteredTime).TotalMilliseconds > 600)
+        {
+            TryMount();
         }
     }
 
@@ -292,6 +381,13 @@ public class GatheringStateMachine
             if (dist <= 3.2f)
             {
                 Plugin.Vnavmesh.Stop();
+                if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+                {
+                    Dismount();
+                    StatusMessage = "Arrived at destination. Dismounting...";
+                    return;
+                }
+
                 var activeId = Plugin.StellarMissions.ActiveMissionId;
                 if (activeId != 0)
                 {
@@ -319,6 +415,12 @@ public class GatheringStateMachine
             {
                 Plugin.Log.Warning("[Auto Cosmic Grind] Navigation progress stalled. Retrying path...");
                 Plugin.Vnavmesh.Stop();
+                if (dist > 15.0f && Plugin.Config.AutoFly && !Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+                {
+                    TryMount();
+                    TransitionTo(BotState.Mounting, "Mounting up to retry flight path...");
+                    return;
+                }
                 Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly);
                 lastNavProgressTime = now;
             }
@@ -341,6 +443,13 @@ public class GatheringStateMachine
         if (nodeDist <= 3.2f)
         {
             Plugin.Vnavmesh.Stop();
+            if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+            {
+                Dismount();
+                StatusMessage = "Arrived at node. Dismounting...";
+                return;
+            }
+
             interactionAttempts = 0;
             TransitionTo(BotState.Interacting, $"Arrived at {currentTargetNode.Name.TextValue}. Interacting...");
             return;
@@ -557,15 +666,8 @@ public class GatheringStateMachine
             var player = Plugin.Objects.LocalPlayer;
             if (player != null && Vector3.Distance(player.Position, StellarMissionHandler.AuxesiaBaseSpot) > 10.0f)
             {
-                currentDestination = StellarMissionHandler.AuxesiaBaseSpot;
-                lastNavPosition = player.Position;
-                lastNavProgressTime = DateTime.UtcNow;
-
-                if (Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly))
-                {
-                    TransitionTo(BotState.ReturningToBase, "Mission turned in! Returning to Mission Counter...");
-                    return;
-                }
+                StartNavigation(StellarMissionHandler.AuxesiaBaseSpot, isFishing: false, "Stellar Mission Counter");
+                return;
             }
         }
 
@@ -579,12 +681,19 @@ public class GatheringStateMachine
         }
     }
 
-    private void ProcessReturningToBase(Vector3 playerPos)
+    private unsafe void ProcessReturningToBase(Vector3 playerPos)
     {
         float dist = Vector3.Distance(playerPos, currentDestination);
         if (dist <= 6.0f)
         {
             Plugin.Vnavmesh.Stop();
+            if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+            {
+                Dismount();
+                StatusMessage = "Arrived at Base Counter. Dismounting...";
+                return;
+            }
+
             if (Plugin.Config.ContinuousLoop)
             {
                 TransitionTo(BotState.Scanning, "Returned to Mission Counter. Grabbing next mission...");

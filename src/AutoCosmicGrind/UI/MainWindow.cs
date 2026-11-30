@@ -738,7 +738,7 @@ public class MainWindow : Window
         int activeStep = state switch
         {
             BotState.Scanning or BotState.Idle => 0,
-            BotState.Navigating => 1,
+            BotState.Mounting or BotState.Navigating => 1,
             BotState.Interacting or BotState.Gathering => 2,
             BotState.TurningIn or BotState.ReturningToBase => 3,
             BotState.PostGatherDelay => 4,
