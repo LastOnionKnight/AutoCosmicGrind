@@ -629,7 +629,7 @@ public class MainWindow : Window
         ImGui.SetCursorScreenPos(new Vector2(rX, cur.Y + 34.0f));
         if (ImGui.Button("Path to Base##actBase", new Vector2(100, 22)))
         {
-            Plugin.Vnavmesh.MoveTo(StellarMissionHandler.AuxesiaBaseSpot, fly: cfg.AutoFly);
+            Plugin.Vnavmesh.MoveTo(StellarMissionHandler.AuxesiaBaseSpot, fly: false);
         }
         if (player != null && player.ClassJob.RowId == 18)
         {
@@ -849,9 +849,23 @@ public class MainWindow : Window
         }
 
         bool autoFly = cfg.AutoFly;
-        if (ImGui.Checkbox("3D Flight Navigation (vnavmesh)", ref autoFly))
+        if (ImGui.Checkbox("Force 3D Flight (Disabled by default in Cosmic Exploration)", ref autoFly))
         {
             cfg.AutoFly = autoFly;
+            dirty = true;
+        }
+
+        bool useStellarReturn = cfg.UseStellarReturn;
+        if (ImGui.Checkbox("Use Stellar Return (Duty Action 1) for Fast Base Turn-in", ref useStellarReturn))
+        {
+            cfg.UseStellarReturn = useStellarReturn;
+            dirty = true;
+        }
+
+        bool useStellarSprint = cfg.UseStellarSprint;
+        if (ImGui.Checkbox("Use Stellar Sprint (Duty Action 2) When on Foot", ref useStellarSprint))
+        {
+            cfg.UseStellarSprint = useStellarSprint;
             dirty = true;
         }
 

@@ -43,6 +43,9 @@ public class GatheringStateMachine
     private bool wasFishing = false;
     private DateTime lastAutoHookTriggerTime = DateTime.MinValue;
     private DateTime lastMoveInitiateTime = DateTime.MinValue;
+    private bool stellarReturnAttempted = false;
+    private DateTime stellarReturnTime = DateTime.MinValue;
+    private DateTime lastStellarSprintAttemptTime = DateTime.MinValue;
 
     public IGameObject? CurrentTargetNode => currentTargetNode;
 
@@ -325,6 +328,52 @@ public class GatheringStateMachine
         }
     }
 
+    public unsafe bool TryUseStellarReturn()
+    {
+        try
+        {
+            Plugin.Vnavmesh.Stop();
+            var am = FFXIVClientStructs.FFXIV.Client.Game.ActionManager.Instance();
+            if (am != null)
+            {
+                // GeneralAction 26 = DutyAction1 (Stellar Return in Cosmic Exploration)
+                am->UseAction(FFXIVClientStructs.FFXIV.Client.Game.ActionType.GeneralAction, 26);
+            }
+            Plugin.CommandManager.ProcessCommand("/dutyaction 1");
+            Plugin.CommandManager.ProcessCommand("/gaction \"Duty Action 1\"");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Error(ex, "Failed to execute Stellar Return.");
+            return false;
+        }
+    }
+
+    public unsafe bool TryUseStellarSprint()
+    {
+        try
+        {
+            if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
+                Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Casting] ||
+                Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas])
+                return false;
+
+            var am = FFXIVClientStructs.FFXIV.Client.Game.ActionManager.Instance();
+            if (am != null)
+            {
+                // GeneralAction 27 = DutyAction2 (Stellar Sprint in Cosmic Exploration)
+                am->UseAction(FFXIVClientStructs.FFXIV.Client.Game.ActionType.GeneralAction, 27);
+                am->UseAction(FFXIVClientStructs.FFXIV.Client.Game.ActionType.GeneralAction, 4);
+            }
+            Plugin.CommandManager.ProcessCommand("/dutyaction 2");
+            Plugin.CommandManager.ProcessCommand("/gaction \"Duty Action 2\"");
+            Plugin.CommandManager.ProcessCommand("/gaction \"Sprint\"");
+            return true;
+        }
+        catch { return false; }
+    }
+
     private unsafe void StartNavigation(Vector3 destination, bool isFishing, string targetName)
     {
         var player = Plugin.Objects.LocalPlayer;
@@ -338,20 +387,20 @@ public class GatheringStateMachine
 
         float dist = Vector3.Distance(player.Position, destination);
 
-        // If far enough and AutoFly enabled, ensure player is mounted before takeoff
-        if (dist > 15.0f && Plugin.Config.AutoFly && !Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+        // If far enough, mount up for faster ground travel (flight is disabled in Cosmic Exploration)
+        if (dist > 15.0f && !Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
         {
             if (TryMount())
             {
-                TransitionTo(BotState.Mounting, $"Mounting up to fly to {targetName} ({dist:F1}m)...");
+                TransitionTo(BotState.Mounting, $"Mounting up to path to {targetName} ({dist:F1}m)...");
                 return;
             }
         }
 
-        // Move immediately if already mounted or close by
-        Plugin.Log.Info($"[Auto Cosmic Grind] Moving to {targetName} ({destination.X:F1}, {destination.Y:F1}, {destination.Z:F1}), distance: {dist:F1}m, fly: {Plugin.Config.AutoFly}");
+        // Move immediately if already mounted or close by (ALWAYS fly=false for ground navigation)
+        Plugin.Log.Info($"[Auto Cosmic Grind] Moving to {targetName} ({destination.X:F1}, {destination.Y:F1}, {destination.Z:F1}), distance: {dist:F1}m (ground)");
         lastMoveInitiateTime = DateTime.UtcNow;
-        if (Plugin.Vnavmesh.MoveTo(destination, fly: Plugin.Config.AutoFly))
+        if (Plugin.Vnavmesh.MoveTo(destination, fly: false))
         {
             TransitionTo(BotState.Navigating, $"Pathing to {targetName} ({dist:F1}m)");
         }
@@ -373,11 +422,11 @@ public class GatheringStateMachine
             Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
         {
             float dist = Vector3.Distance(player.Position, currentDestination);
-            Plugin.Log.Info($"[Auto Cosmic Grind] Mount confirmed! Initiating 3D flight to ({currentDestination.X:F1}, {currentDestination.Y:F1}, {currentDestination.Z:F1}) ({dist:F1}m)...");
-            LogManager.State($"[Navigating] Flying to destination ({dist:F1}m)");
+            Plugin.Log.Info($"[Auto Cosmic Grind] Mount confirmed! Initiating ground navigation to ({currentDestination.X:F1}, {currentDestination.Y:F1}, {currentDestination.Z:F1}) ({dist:F1}m)...");
+            LogManager.State($"[Navigating] Pathing to destination ({dist:F1}m)");
             lastMoveInitiateTime = DateTime.UtcNow;
-            Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly);
-            TransitionTo(BotState.Navigating, $"Flying to destination ({dist:F1}m)");
+            Plugin.Vnavmesh.MoveTo(currentDestination, fly: false);
+            TransitionTo(BotState.Navigating, $"Pathing to destination ({dist:F1}m)");
             return;
         }
 
@@ -506,14 +555,14 @@ public class GatheringStateMachine
             {
                 Plugin.Log.Warning("[Auto Cosmic Grind] Navigation progress stalled. Retrying path...");
                 Plugin.Vnavmesh.Stop();
-                if (dist > 15.0f && Plugin.Config.AutoFly && !Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+                if (dist > 15.0f && !Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
                 {
                     TryMount();
-                    TransitionTo(BotState.Mounting, "Mounting up to retry flight path...");
+                    TransitionTo(BotState.Mounting, "Mounting up to retry path...");
                     return;
                 }
                 lastMoveInitiateTime = now;
-                Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly);
+                Plugin.Vnavmesh.MoveTo(currentDestination, fly: false);
                 lastNavProgressTime = now;
             }
 
@@ -523,7 +572,17 @@ public class GatheringStateMachine
                 {
                     Plugin.Log.Info($"[Auto Cosmic Grind] Vnavmesh idle for 3s ({dist:F1}m remaining). Re-sending move command...");
                     lastMoveInitiateTime = now;
-                    Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly);
+                    Plugin.Vnavmesh.MoveTo(currentDestination, fly: false);
+                }
+            }
+
+            // If pathing on foot, activate Stellar Sprint (Duty Action 2)
+            if (!Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] && dist > 15.0f)
+            {
+                if ((now - lastStellarSprintAttemptTime).TotalSeconds > 10.0)
+                {
+                    lastStellarSprintAttemptTime = now;
+                    TryUseStellarSprint();
                 }
             }
 
@@ -567,14 +626,14 @@ public class GatheringStateMachine
             {
                 Plugin.Log.Warning("[Auto Cosmic Grind] Navigation progress stalled. Retrying path...");
                 Plugin.Vnavmesh.Stop();
-                if (dist > 15.0f && Plugin.Config.AutoFly && !Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+                if (dist > 15.0f && !Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
                 {
                     TryMount();
-                    TransitionTo(BotState.Mounting, "Mounting up to retry flight path...");
+                    TransitionTo(BotState.Mounting, "Mounting up to retry path...");
                     return;
                 }
                 lastMoveInitiateTime = now;
-                Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly);
+                Plugin.Vnavmesh.MoveTo(currentDestination, fly: false);
                 lastNavProgressTime = now;
             }
 
@@ -584,7 +643,17 @@ public class GatheringStateMachine
                 {
                     Plugin.Log.Info($"[Auto Cosmic Grind] Vnavmesh idle for 3s ({dist:F1}m to base). Re-sending move command...");
                     lastMoveInitiateTime = now;
-                    Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly);
+                    Plugin.Vnavmesh.MoveTo(currentDestination, fly: false);
+                }
+            }
+
+            // If pathing on foot, activate Stellar Sprint (Duty Action 2)
+            if (!Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] && dist > 15.0f)
+            {
+                if ((now - lastStellarSprintAttemptTime).TotalSeconds > 10.0)
+                {
+                    lastStellarSprintAttemptTime = now;
+                    TryUseStellarSprint();
                 }
             }
 
@@ -639,7 +708,7 @@ public class GatheringStateMachine
             if ((nowDate - lastMoveInitiateTime).TotalSeconds >= 3.0)
             {
                 lastMoveInitiateTime = nowDate;
-                Plugin.Vnavmesh.MoveTo(currentTargetNode.Position, fly: Plugin.Config.AutoFly);
+                Plugin.Vnavmesh.MoveTo(currentTargetNode.Position, fly: false);
             }
         }
 
@@ -804,9 +873,49 @@ public class GatheringStateMachine
         var player = Plugin.Objects.LocalPlayer;
         if (player != null && Vector3.Distance(player.Position, StellarMissionHandler.AuxesiaBaseSpot) > 12.0f)
         {
+            // If currently casting (e.g. channeling Stellar Return or Teleport), wait
+            if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Casting] ||
+                Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas])
+            {
+                StatusMessage = "Returning to Base Hub via Stellar Return...";
+                return;
+            }
+
+            float distToBase = Vector3.Distance(player.Position, StellarMissionHandler.AuxesiaBaseSpot);
+
+            // Fast Travel: If far from base (> 25m) and enabled, use Stellar Return (Duty Action 1)!
+            if (Plugin.Config.UseStellarReturn && distToBase > 25.0f && !stellarReturnAttempted)
+            {
+                if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
+                    Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
+                {
+                    Dismount();
+                    StatusMessage = "Dismounting to use Stellar Return...";
+                    return;
+                }
+
+                StatusMessage = "Using Stellar Return (Duty Action 1) to return to base hub...";
+                LogManager.Mission("Using Stellar Return (Duty Action 1) to return to base hub...");
+                stellarReturnAttempted = true;
+                stellarReturnTime = now;
+                TryUseStellarReturn();
+                return;
+            }
+
+            // If Stellar Return was triggered, give it up to 4.0s to complete teleport
+            if (stellarReturnAttempted && (now - stellarReturnTime).TotalSeconds < 4.0)
+            {
+                StatusMessage = "Waiting for Stellar Return teleport...";
+                return;
+            }
+
+            // Fallback / Final stretch: ground navigation to Base Counter (fly: false)
             StartNavigation(StellarMissionHandler.AuxesiaBaseSpot, isFishing: false, "Stellar Mission Counter");
             return;
         }
+
+        // Arrived within 12m of Base Counter! Reset Stellar Return flag
+        stellarReturnAttempted = false;
 
         // At Base Counter: ensure dismounted on foot before submitting report
         if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||

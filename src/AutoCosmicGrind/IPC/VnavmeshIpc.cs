@@ -52,7 +52,7 @@ public sealed class VnavmeshIpc
         }
     }
 
-    public bool MoveTo(Vector3 destination, bool fly = true)
+    public bool MoveTo(Vector3 destination, bool fly = false)
     {
         Plugin.Log.Info($"[Auto Cosmic Grind] Initiating pathfinding to ({destination.X:F1}, {destination.Y:F1}, {destination.Z:F1}), fly={fly}...");
         LogManager.State($"[Navigating] Moving to ({destination.X:F1}, {destination.Y:F1}, {destination.Z:F1}) (fly={fly})");

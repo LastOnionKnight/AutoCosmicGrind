@@ -31,7 +31,9 @@ public class Configuration : IPluginConfiguration
     public int MinGpForYield { get; set; } = 400;
     public bool UseYieldSkills { get; set; } = true;
     public bool UseBoonSkills { get; set; } = true;
-    public bool AutoFly { get; set; } = true;
+    public bool AutoFly { get; set; } = false; // Flight is not available in Cosmic Exploration / Stellar Missions
+    public bool UseStellarReturn { get; set; } = true; // Use Duty Action 1 to fast-travel back to base hub
+    public bool UseStellarSprint { get; set; } = true; // Use Duty Action 2 for continuous sprint on foot
     public float NodeSearchRadius { get; set; } = 150f;
     public bool AutoCordials { get; set; } = false;
     public bool AutoRepair { get; set; } = true;
