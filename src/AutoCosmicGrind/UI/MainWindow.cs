@@ -188,9 +188,9 @@ public class MainWindow : Window
         // Bounded detail text calculation so it never overlaps right-hand controls
         float rightReserved = (Plugin.StellarMissions.IsWKSMissionAddonOpen || Plugin.StellarMissions.ActiveMissionId != 0) ? 450.0f : 260.0f;
         float maxDetailWidth = Math.Max(20.0f, pos.X + width - curX - rightReserved);
-        ImGui.PushClipRect(new Vector2(curX, pos.Y), new Vector2(curX + maxDetailWidth, pos.Y + height), true);
+        dl.PushClipRect(new Vector2(curX, pos.Y), new Vector2(curX + maxDetailWidth, pos.Y + height), true);
         dl.AddText(new Vector2(curX, midY - 8.0f), ImGui.GetColorU32(new Vector4(0.85f, 0.85f, 0.88f, 1.0f)), detailText);
-        ImGui.PopClipRect();
+        dl.PopClipRect();
 
         // Right side buttons
         float rightX = pos.X + width - 12.0f;
@@ -256,9 +256,9 @@ public class MainWindow : Window
                 string mText = $"🎣 {missionName}{scoreText}";
                 float mTextWidth = ImGui.CalcTextSize(mText).X;
 
-                // Dynamically allocate width based on available space, clamping between 120 and 260px
-                float availableSpace = Math.Max(120.0f, rightX - curX - 12.0f);
-                float missionChipWidth = Math.Min(mTextWidth + 20.0f, Math.Min(260.0f, availableSpace));
+                // Dynamically allocate width based on available space to prevent overlap
+                float availableSpace = Math.Max(80.0f, rightX - curX - 16.0f);
+                float missionChipWidth = Math.Min(mTextWidth + 24.0f, availableSpace);
 
                 rightX -= (missionChipWidth + 8.0f);
                 Vector2 missionChipMin = new(rightX, midY - 10.0f);
@@ -267,10 +267,10 @@ public class MainWindow : Window
                 dl.AddRectFilled(missionChipMin, missionChipMax, ImGui.GetColorU32(new Vector4(0.20f, 0.45f, 0.85f, 0.30f)), 10.0f);
                 dl.AddRect(missionChipMin, missionChipMax, ImGui.GetColorU32(new Vector4(0.35f, 0.65f, 1.0f, 0.60f)), 10.0f);
 
-                // Clip text so it CANNOT ever bleed onto neighboring chips
-                ImGui.PushClipRect(missionChipMin + new Vector2(2, 0), missionChipMax - new Vector2(2, 0), true);
+                // Clip text with dl.PushClipRect so ImDrawList CANNOT ever bleed onto neighboring chips
+                dl.PushClipRect(missionChipMin + new Vector2(4, 0), missionChipMax - new Vector2(4, 0), true);
                 dl.AddText(new Vector2(missionChipMin.X + 8.0f, midY - 7.0f), ImGui.GetColorU32(new Vector4(0.60f, 0.85f, 1.0f, 1.0f)), mText);
-                ImGui.PopClipRect();
+                dl.PopClipRect();
 
                 if (ImGui.IsMouseHoveringRect(missionChipMin, missionChipMax))
                 {
