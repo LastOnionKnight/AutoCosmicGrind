@@ -79,14 +79,16 @@ public class GatheringStateMachine
             return;
         }
 
-        // Mecha-Op Emergency check
-        if (Plugin.Config.PauseGrindDuringMechaOp && Plugin.MechaOps.IsMechaOpActive)
+        // Mecha-Op Emergency check (only pause if user configured AutoAccept and pause is enabled)
+        if (Plugin.Config.MechaOpBehavior == MechaOpHandling.AutoAccept &&
+            Plugin.Config.PauseGrindDuringMechaOp && 
+            Plugin.MechaOps.IsMechaOpActive)
         {
             if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Fishing])
             {
                 Plugin.AutoHook.StopFishing();
             }
-            StatusMessage = $"⚔️ Mecha-Op in progress ({Plugin.MechaOps.EventProgress}%) - Gathering paused";
+            StatusMessage = $"⚔️ Planetary Mecha-Op in progress ({Plugin.MechaOps.EventProgress}%) - Defending & Gathering paused";
             return;
         }
 
@@ -195,68 +197,68 @@ public class GatheringStateMachine
             }
         }
 
-        // 2. If no mission is active: check if WKSMission addon is open to auto-initiate
-        if (activeId == 0 && Plugin.Config.AutoAcceptMissions)
+        // 2. If no mission is active: check if we need to return to Base Counter first
+        if (activeId == 0)
         {
-            var now = DateTime.UtcNow;
-            if ((now - lastMissionInitiateAttemptTime).TotalSeconds >= 3.5)
-            {
-                if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
-                    Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
-                {
-                    LogManager.Mission("Dismounting character before initiating mission...");
-                    Plugin.CommandManager.ProcessCommand("/dismount");
-                    lastMissionInitiateAttemptTime = now;
-                    return;
-                }
+            var baseSpot = StellarMissionHandler.AuxesiaBaseSpot;
+            float distToBase = Vector3.Distance(playerPos, baseSpot);
 
-                if (Plugin.StellarMissions.IsWKSMissionAddonOpen)
-                {
-                    ushort missionToStart = 1657; // Default to Novice Class C
-                    if (Plugin.Config.AutoSelectBestRelicMission)
-                    {
-                        var prog = CosmicResearchTracker.GetProgress(Plugin.Config.SelectedResearchClass);
-                        var rec = CosmicResearchTracker.GetRecommendedMission(prog);
-                        if (rec != null)
-                            missionToStart = rec.MissionId;
-                    }
-                    lastMissionInitiateAttemptTime = now;
-                    LogManager.Mission($"Requesting initiation of Stellar Mission #{missionToStart}...");
-                    Plugin.StellarMissions.InitiateMission(missionToStart);
-                    TransitionTo(BotState.Scanning, $"Initiated recommended Stellar Mission #{missionToStart}.");
-                    return;
-                }
-                else
-                {
-                    lastMissionInitiateAttemptTime = now;
-                    Plugin.StellarMissions.OpenMissionMenu();
-                }
-            }
-        }
-
-        // 3. Fallback for Fisher if already fishing or standing by
-        if (player.ClassJob.RowId == 18)
-        {
-            if (activeId == 0)
+            // If far from base and configured to return, navigate back on mount
+            if (Plugin.Config.ReturnToBaseAfterTurnIn && distToBase > 12.0f)
             {
-                // No mission is active! Stop rogue fishing immediately.
                 if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Fishing])
                 {
                     Plugin.AutoHook.StopFishing();
-                    StatusMessage = "Stopping fishing: Stand by at Mission Counter.";
-                    return;
                 }
 
-                // If at distance from base counter, return to base counter!
-                if (Plugin.Config.ReturnToBaseAfterTurnIn && Vector3.Distance(playerPos, StellarMissionHandler.AuxesiaBaseSpot) > 10.0f)
+                StartNavigation(baseSpot, isFishing: false, "Stellar Mission Counter");
+                return;
+            }
+
+            // At or near Base Counter: ensure dismounted on foot before interacting
+            if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
+                Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
+            {
+                Dismount();
+                StatusMessage = "Arrived at base. Dismounting on foot...";
+                return;
+            }
+
+            // Safely on foot: auto-open or initiate recommended Stellar Mission
+            if (Plugin.Config.AutoAcceptMissions)
+            {
+                var now = DateTime.UtcNow;
+                if ((now - lastMissionInitiateAttemptTime).TotalSeconds >= 3.0)
                 {
-                    StartNavigation(StellarMissionHandler.AuxesiaBaseSpot, isFishing: false, "Stellar Mission Counter");
-                    return;
+                    if (Plugin.StellarMissions.IsWKSMissionAddonOpen)
+                    {
+                        ushort missionToStart = 1657; // Default to Novice Class C
+                        if (Plugin.Config.AutoSelectBestRelicMission)
+                        {
+                            var prog = CosmicResearchTracker.GetProgress(Plugin.Config.SelectedResearchClass);
+                            var rec = CosmicResearchTracker.GetRecommendedMission(prog);
+                            if (rec != null)
+                                missionToStart = rec.MissionId;
+                        }
+                        lastMissionInitiateAttemptTime = now;
+                        LogManager.Mission($"Requesting initiation of Stellar Mission #{missionToStart}...");
+                        Plugin.StellarMissions.InitiateMission(missionToStart);
+                        TransitionTo(BotState.Scanning, $"Initiated recommended Stellar Mission #{missionToStart}.");
+                        return;
+                    }
+                    else
+                    {
+                        lastMissionInitiateAttemptTime = now;
+                        Plugin.StellarMissions.OpenMissionMenu();
+                    }
                 }
             }
 
-            StatusMessage = "Fisher ready. Accept a Stellar Mission to begin pathing.";
-            return;
+            if (player.ClassJob.RowId == 18)
+            {
+                StatusMessage = "Fisher ready at Base Counter. Accept a Stellar Mission to begin pathing.";
+                return;
+            }
         }
 
         // 4. Fallback for Miner / Botanist standard node loop
@@ -356,15 +358,15 @@ public class GatheringStateMachine
         var now = DateTime.UtcNow;
 
         // Check if mounted
-        if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+        if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
+            Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
         {
             float dist = Vector3.Distance(player.Position, currentDestination);
             Plugin.Log.Info($"[Auto Cosmic Grind] Mount confirmed! Initiating 3D flight to ({currentDestination.X:F1}, {currentDestination.Y:F1}, {currentDestination.Z:F1}) ({dist:F1}m)...");
-            if (Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly))
-            {
-                TransitionTo(BotState.Navigating, $"Flying to destination ({dist:F1}m)");
-                return;
-            }
+            LogManager.State($"[Navigating] Flying to destination ({dist:F1}m)");
+            Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly);
+            TransitionTo(BotState.Navigating, $"Flying to destination ({dist:F1}m)");
+            return;
         }
 
         // If currently casting mount, wait
@@ -396,10 +398,11 @@ public class GatheringStateMachine
         if (isNavigatingToFishingSpot)
         {
             float dist = Vector3.Distance(playerPos, currentDestination);
-            if (dist <= 3.2f)
+            if (dist <= 4.0f)
             {
                 Plugin.Vnavmesh.Stop();
-                if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+                if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
+                    Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
                 {
                     Dismount();
                     StatusMessage = "Arrived at destination. Dismounting...";
@@ -429,7 +432,7 @@ public class GatheringStateMachine
                 lastNavPosition = playerPos;
                 lastNavProgressTime = now;
             }
-            else if ((now - lastNavProgressTime).TotalSeconds > 12.0)
+            else if ((now - lastNavProgressTime).TotalSeconds > 10.0)
             {
                 Plugin.Log.Warning("[Auto Cosmic Grind] Navigation progress stalled. Retrying path...");
                 Plugin.Vnavmesh.Stop();
@@ -441,6 +444,11 @@ public class GatheringStateMachine
                 }
                 Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly);
                 lastNavProgressTime = now;
+            }
+
+            if (!Plugin.Vnavmesh.IsMoving && !Plugin.Vnavmesh.IsPathfinding && dist > 4.0f)
+            {
+                Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly);
             }
 
             StatusMessage = $"Pathing to cosmic fishing waters: {dist:F1}m";
@@ -704,9 +712,18 @@ public class GatheringStateMachine
 
         // 2. If far from Base Counter, return to base FIRST before reporting!
         var player = Plugin.Objects.LocalPlayer;
-        if (player != null && Vector3.Distance(player.Position, StellarMissionHandler.AuxesiaBaseSpot) > 10.0f)
+        if (player != null && Vector3.Distance(player.Position, StellarMissionHandler.AuxesiaBaseSpot) > 12.0f)
         {
             StartNavigation(StellarMissionHandler.AuxesiaBaseSpot, isFishing: false, "Stellar Mission Counter");
+            return;
+        }
+
+        // At Base Counter: ensure dismounted on foot before submitting report
+        if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
+            Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
+        {
+            Dismount();
+            StatusMessage = "Dismounting at Base Counter...";
             return;
         }
 

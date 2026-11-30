@@ -379,13 +379,50 @@ public class MainWindow : Window
         // Mecha-Op Active Alert Banner
         if (Plugin.MechaOps.IsMechaOpActive)
         {
-            Vector2 mechaBannerSize = new(availW, 26.0f);
+            Vector2 mechaBannerSize = new(availW, 36.0f);
             var mCur = ImGui.GetCursorScreenPos();
             var dl = ImGui.GetWindowDrawList();
             dl.AddRectFilled(mCur, mCur + mechaBannerSize, ImGui.GetColorU32(new Vector4(0.85f, 0.20f, 0.20f, 0.35f)), 4.0f);
             dl.AddRect(mCur, mCur + mechaBannerSize, ImGui.GetColorU32(new Vector4(1.0f, 0.35f, 0.35f, 0.85f)), 4.0f);
-            dl.AddText(mCur + new Vector2(10, 5), ImGui.GetColorU32(new Vector4(1.0f, 0.90f, 0.90f, 1f)), $"⚔️ PLANETARY MECHA-OP IN PROGRESS — Progress: {Plugin.MechaOps.EventProgress}% | Contribution: {Plugin.MechaOps.PersonalProgress}");
-            ImGui.Dummy(mechaBannerSize);
+
+            ImGui.SetCursorScreenPos(mCur + new Vector2(10, 8));
+            ImGui.TextColored(new Vector4(1.0f, 0.90f, 0.90f, 1f), $"⚔️ MECHA-OP ({Plugin.MechaOps.EventProgress}%) | Contrib: {Plugin.MechaOps.PersonalProgress}");
+
+            ImGui.SameLine(Math.Max(300, availW - 325));
+
+            bool isAuto = cfg.MechaOpBehavior == MechaOpHandling.AutoAccept;
+            bool isIgnore = cfg.MechaOpBehavior == MechaOpHandling.Ignore;
+            bool isManual = cfg.MechaOpBehavior == MechaOpHandling.Manual;
+
+            if (isAuto) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.2f, 0.7f, 0.3f, 0.9f));
+            if (ImGui.Button("Auto-Accept##mbAuto", new Vector2(95, 22)))
+            {
+                cfg.MechaOpBehavior = MechaOpHandling.AutoAccept;
+                cfg.Save();
+                LogManager.Mission("Mecha-Ops set to Auto-Accept.");
+            }
+            if (isAuto) ImGui.PopStyleColor();
+
+            ImGui.SameLine();
+            if (isIgnore) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.8f, 0.5f, 0.1f, 0.9f));
+            if (ImGui.Button("Ignore & Grind##mbIgnore", new Vector2(110, 22)))
+            {
+                cfg.MechaOpBehavior = MechaOpHandling.Ignore;
+                cfg.Save();
+                LogManager.Mission("Mecha-Ops set to Ignore (continuous gathering).");
+            }
+            if (isIgnore) ImGui.PopStyleColor();
+
+            ImGui.SameLine();
+            if (isManual) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.5f, 0.5f, 0.6f, 0.9f));
+            if (ImGui.Button("Manual##mbManual", new Vector2(75, 22)))
+            {
+                cfg.MechaOpBehavior = MechaOpHandling.Manual;
+                cfg.Save();
+            }
+            if (isManual) ImGui.PopStyleColor();
+
+            ImGui.SetCursorScreenPos(mCur + new Vector2(0, mechaBannerSize.Y));
             ImGui.Spacing();
         }
 

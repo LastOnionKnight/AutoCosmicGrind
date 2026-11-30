@@ -21,7 +21,30 @@ public record MissionInfo(
 public class StellarMissionHandler
 {
     // Auxesia Central Mission Counter / Base coordinates
-    public static readonly Vector3 AuxesiaBaseSpot = new(300.0f, 205.6f, 375.0f);
+    public static readonly Vector3 FallbackBaseSpot = new(-145.0f, 57.0f, 430.0f);
+
+    public static Vector3 AuxesiaBaseSpot
+    {
+        get
+        {
+            var player = Plugin.Objects.LocalPlayer;
+            if (player != null)
+            {
+                foreach (var obj in Plugin.Objects)
+                {
+                    if (obj == null) continue;
+                    var name = obj.Name.TextValue;
+                    if (name.Contains("Phasingway", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("Researchingway", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("Alerot", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return obj.Position;
+                    }
+                }
+            }
+            return FallbackBaseSpot;
+        }
+    }
 
     // Well-known Dawntrail Cosmic Exploration missions
     public static readonly Dictionary<ushort, MissionInfo> KnownMissions = new()
@@ -249,12 +272,13 @@ public class StellarMissionHandler
     {
         try
         {
-            // If mounted, dismount first
+            // If mounted, dismount first and wait for foot condition
             if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
                 Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
             {
-                LogManager.Mission("Dismounting before initiating mission...");
+                LogManager.Mission("Character mounted. Dismounting before initiating mission...");
                 Plugin.CommandManager.ProcessCommand("/dismount");
+                return false;
             }
 
             var agent = FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentWKSMission.Instance();
