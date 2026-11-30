@@ -1,0 +1,55 @@
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+
+  <PropertyGroup>
+    <AssemblyName>AutoCosmicGrind</AssemblyName>
+    <RootNamespace>AutoCosmicGrind</RootNamespace>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <InformationalVersion>1.0.0</InformationalVersion>
+    <Author>The Last Onion Knight</Author>
+    <Name>Auto Cosmic Grind</Name>
+    <Punchline>Autonomous Gathering &amp; Lifestyle Loop for Cosmic Exploration.</Punchline>
+    <Description>Auto Cosmic Grind (/acg): Fully autonomous cosmic node routing, 3D vnavmesh pathfinding, GP optimization, and gathering cycle automation for Dawntrail Cosmic Exploration.</Description>
+    <RepoUrl>https://github.com/LastOnionKnight/AutoCosmicGrind</RepoUrl>
+    <Tags>cosmic;gathering;exploration;automation;vnavmesh;lifestyle;bot;miner;botanist</Tags>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="AutoCosmicGrind.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Glasswork">
+      <HintPath>..\..\lib\Glasswork.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="Glasswork.Glass">
+      <HintPath>..\..\lib\Glasswork.Glass.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="Glasswork.Backend">
+      <HintPath>..\..\lib\Glasswork.Backend.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="Glasswork.Dalamud">
+      <HintPath>..\..\lib\Glasswork.Dalamud.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="TerraFX.Interop.Windows">
+      <HintPath>$(DalamudLibPath)TerraFX.Interop.Windows.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="CopyToInstalledPlugins" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <ItemGroup>
+      <PluginOutputs Include="$(TargetDir)*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PluginOutputs)" DestinationFolder="$(AppData)\XIVLauncher\installedPlugins\AutoCosmicGrind\1.0.0.0\" SkipUnchangedFiles="true" ContinueOnError="true" />
+  </Target>
+
+</Project>

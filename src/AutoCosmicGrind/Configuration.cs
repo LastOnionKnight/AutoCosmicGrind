@@ -1,0 +1,41 @@
+using Dalamud.Configuration;
+using System;
+using System.Numerics;
+
+namespace AutoCosmicGrind;
+
+[Serializable]
+public class Configuration : IPluginConfiguration
+{
+    public int Version { get; set; } = 1;
+
+    // Master automation switch
+    public bool IsRunning { get; set; } = false;
+
+    // Gathering parameters
+    public string TargetItemFilter { get; set; } = string.Empty;
+    public int MinGpForYield { get; set; } = 400;
+    public bool UseYieldSkills { get; set; } = true;
+    public bool UseBoonSkills { get; set; } = true;
+    public bool AutoFly { get; set; } = true;
+    public float NodeSearchRadius { get; set; } = 150f;
+    public bool AutoCordials { get; set; } = false;
+    public bool AutoRepair { get; set; } = true;
+    public bool AutoExtractMateria { get; set; } = true;
+    public bool StopOnInventoryFull { get; set; } = true;
+
+    // Telemetry / Session Stats
+    public int TotalNodesGathered { get; set; } = 0;
+    public int TotalItemsGathered { get; set; } = 0;
+
+    // UI
+    public Vector4 AccentColor { get; set; } = new(0.84f, 0.48f, 0.24f, 1.0f); // Onion Knight Ember
+    public float UiScale { get; set; } = 1.0f;
+
+    public void Save() => Plugin.PluginInterface.SavePluginConfig(this);
+
+    public static Configuration Load()
+    {
+        return Plugin.PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+    }
+}

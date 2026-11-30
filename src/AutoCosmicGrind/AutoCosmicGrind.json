@@ -1,0 +1,28 @@
+{
+  "Author": "The Last Onion Knight",
+  "Name": "Auto Cosmic Grind",
+  "InternalName": "AutoCosmicGrind",
+  "AssemblyVersion": "1.0.0.0",
+  "Description": "Autonomous gathering and lifestyle loop for Cosmic Exploration. Features 3D vnavmesh pathfinding, optimal GP rotations, node prioritizing, and Glasswork telemetry.",
+  "ApplicableVersion": "any",
+  "Tags": [
+    "cosmic",
+    "gathering",
+    "exploration",
+    "automation",
+    "vnavmesh",
+    "miner",
+    "botanist"
+  ],
+  "CategoryTags": [
+    "Utility"
+  ],
+  "RepoUrl": "https://github.com/LastOnionKnight/AutoCosmicGrind",
+  "Punchline": "Cosmic exploration gathering, automated for you.",
+  "AcceptsFeedback": true,
+  "DalamudApiLevel": 15,
+  "LoadRequiredState": 0,
+  "CanUnloadAsync": false,
+  "LoadPriority": 0,
+  "IsTestingExclusive": false
+}
