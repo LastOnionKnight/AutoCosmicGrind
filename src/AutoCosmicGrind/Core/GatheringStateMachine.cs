@@ -14,6 +14,8 @@ public enum BotState
     Navigating,
     Interacting,
     Gathering,
+    TurningIn,
+    ReturningToBase,
     PostGatherDelay
 }
 
@@ -32,6 +34,7 @@ public class GatheringStateMachine
     private Vector3 lastNavPosition = Vector3.Zero;
     private DateTime lastNavProgressTime = DateTime.UtcNow;
     private int interactionAttempts = 0;
+    private uint lastTurnedInMission = 0;
 
     public IGameObject? CurrentTargetNode => currentTargetNode;
 
@@ -96,6 +99,14 @@ public class GatheringStateMachine
                 ProcessGathering();
                 break;
 
+            case BotState.TurningIn:
+                ProcessTurningIn();
+                break;
+
+            case BotState.ReturningToBase:
+                ProcessReturningToBase(player.Position);
+                break;
+
             case BotState.PostGatherDelay:
                 if ((DateTime.UtcNow - stateEnteredTime).TotalMilliseconds > 1200)
                 {
@@ -108,78 +119,89 @@ public class GatheringStateMachine
     private void ProcessScanning(Vector3 playerPos)
     {
         var player = Plugin.Objects.LocalPlayer;
-        if (player != null && player.ClassJob.RowId == 18) // Fisher (FSH)
-        {
-            // 1. Check if a Stellar Mission is active
-            var activeId = Plugin.StellarMissions.ActiveMissionId;
-            if (activeId != 0 && StellarMissionHandler.KnownMissions.TryGetValue(activeId, out var mission))
-            {
-                float distToSpot = Vector3.Distance(playerPos, mission.FishingSpot);
-                if (distToSpot > 3.0f)
-                {
-                    currentDestination = mission.FishingSpot;
-                    isNavigatingToFishingSpot = true;
-                    lastNavPosition = playerPos;
-                    lastNavProgressTime = DateTime.UtcNow;
+        if (player == null) return;
 
-                    if (Plugin.Vnavmesh.MoveTo(mission.FishingSpot, fly: Plugin.Config.AutoFly))
+        var activeId = Plugin.StellarMissions.ActiveMissionId;
+
+        // 1. If an active Stellar Mission is accepted: path to objective immediately!
+        if (activeId != 0)
+        {
+            // Fisher Mission
+            if (player.ClassJob.RowId == 18)
+            {
+                if (StellarMissionHandler.KnownMissions.TryGetValue(activeId, out var mission))
+                {
+                    float dist = Vector3.Distance(playerPos, mission.FishingSpot);
+                    if (dist > 3.0f)
                     {
-                        TransitionTo(BotState.Navigating, $"Routing to {mission.Name} ({distToSpot:F1}m)");
+                        currentDestination = mission.FishingSpot;
+                        isNavigatingToFishingSpot = true;
+                        lastNavPosition = playerPos;
+                        lastNavProgressTime = DateTime.UtcNow;
+
+                        if (Plugin.Vnavmesh.MoveTo(mission.FishingSpot, fly: Plugin.Config.AutoFly))
+                        {
+                            TransitionTo(BotState.Navigating, $"Pathing to {mission.Name} ({dist:F1}m)");
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        // Already at fishing spot
+                        Plugin.Vnavmesh.Stop();
+                        Plugin.StellarMissions.FacePosition(mission.FacePosition);
+                        Plugin.AutoHook.ApplyPreset(mission.AutoHookPreset);
+                        Plugin.AutoHook.StartAutoHook();
+                        TransitionTo(BotState.Gathering, $"Fishing: {mission.Name}");
                         return;
                     }
                 }
-                else
+            }
+            else // Miner (16) or Botanist (17)
+            {
+                var targetNode = Tracker.GetNextNode(playerPos, Plugin.Config.NodeSearchRadius, Plugin.Config.TargetItemFilter);
+                if (targetNode != null)
                 {
-                    // Already at the fishing spot!
-                    Plugin.Vnavmesh.Stop();
-                    Plugin.StellarMissions.FacePosition(mission.FacePosition);
-                    Plugin.AutoHook.ApplyPreset(mission.AutoHookPreset);
-                    Plugin.AutoHook.StartAutoHook();
-                    TransitionTo(BotState.Gathering, $"Fishing: {mission.Name} (Score: {Plugin.StellarMissions.ActiveMissionScore})");
-                    return;
+                    currentTargetNode = targetNode;
+                    isNavigatingToFishingSpot = false;
+                    lastNavPosition = playerPos;
+                    lastNavProgressTime = DateTime.UtcNow;
+
+                    if (Plugin.Vnavmesh.MoveTo(targetNode.Position, fly: Plugin.Config.AutoFly))
+                    {
+                        TransitionTo(BotState.Navigating, $"Pathing to cosmic node: {targetNode.Name.TextValue}");
+                        return;
+                    }
                 }
             }
+        }
 
-            // 2. If no mission is active, check if WKSMission addon is visible
-            if (activeId == 0 && Plugin.StellarMissions.IsWKSMissionAddonOpen)
-            {
-                Plugin.StellarMissions.InitiateMission(1663); // Emerald Springs Specimen Survey
-                TransitionTo(BotState.Scanning, "Initiated Emerald Springs Specimen Survey.");
-                return;
-            }
-
-            // 3. If actively fishing via AutoHook
-            if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Fishing])
-            {
-                TransitionTo(BotState.Gathering, "AutoHook active: Reeling cosmic catches...");
-                return;
-            }
-
-            // 4. Fallback: check spearfishing node nearby
-            var fishNode = Tracker.GetNextNode(playerPos, Plugin.Config.NodeSearchRadius, Plugin.Config.TargetItemFilter);
-            if (fishNode != null)
-            {
-                currentTargetNode = fishNode;
-                isNavigatingToFishingSpot = false;
-                lastNavPosition = playerPos;
-                lastNavProgressTime = DateTime.UtcNow;
-
-                if (Plugin.Vnavmesh.MoveTo(fishNode.Position, fly: Plugin.Config.AutoFly))
-                {
-                    TransitionTo(BotState.Navigating, $"Moving to spearfishing node: {fishNode.Name.TextValue}");
-                    return;
-                }
-            }
-
-            StatusMessage = "Fisher ready. Open Stellar Missions or move near cosmic waters.";
+        // 2. If no mission is active: check if WKSMission addon is open to auto-initiate
+        if (activeId == 0 && Plugin.StellarMissions.IsWKSMissionAddonOpen && Plugin.Config.AutoAcceptMissions)
+        {
+            Plugin.StellarMissions.InitiateMission(1663); // Emerald Springs
+            TransitionTo(BotState.Scanning, "Initiated Emerald Springs Specimen Survey.");
             return;
         }
 
-        // Miner (16) or Botanist (17)
+        // 3. Fallback for Fisher if already fishing
+        if (player.ClassJob.RowId == 18)
+        {
+            if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Fishing])
+            {
+                TransitionTo(BotState.Gathering, "AutoHook active: Reeling catches...");
+                return;
+            }
+
+            StatusMessage = "Fisher ready. Accept a Stellar Mission to begin pathing.";
+            return;
+        }
+
+        // 4. Fallback for Miner / Botanist standard node loop
         var node = Tracker.GetNextNode(playerPos, Plugin.Config.NodeSearchRadius, Plugin.Config.TargetItemFilter);
         if (node == null)
         {
-            StatusMessage = "No reachable cosmic nodes in range. Waiting...";
+            StatusMessage = "No reachable cosmic nodes in range. Ready for mission.";
             return;
         }
 
@@ -195,7 +217,7 @@ public class GatheringStateMachine
         else
         {
             Tracker.BlacklistNode(node.EntityId, 10.0);
-            StatusMessage = "Pathfinding failed for target node. Retrying next node...";
+            StatusMessage = "Pathfinding failed for node. Retrying...";
         }
     }
 
@@ -214,7 +236,7 @@ public class GatheringStateMachine
                     Plugin.StellarMissions.FacePosition(mission.FacePosition);
                     Plugin.AutoHook.ApplyPreset(mission.AutoHookPreset);
                     Plugin.AutoHook.StartAutoHook();
-                    TransitionTo(BotState.Gathering, $"Arrived at {mission.Name}. AutoHook line cast!");
+                    TransitionTo(BotState.Gathering, $"Arrived at {mission.Name}. Cast line via AutoHook!");
                 }
                 else
                 {
@@ -238,7 +260,7 @@ public class GatheringStateMachine
                 lastNavProgressTime = now;
             }
 
-            StatusMessage = $"Navigating to fishing waters: {dist:F1}m";
+            StatusMessage = $"Pathing to cosmic fishing waters: {dist:F1}m";
             return;
         }
 
@@ -277,7 +299,6 @@ public class GatheringStateMachine
             return;
         }
 
-        // Keep pathfinding alive if it unexpectedly stopped
         if (!Plugin.Vnavmesh.IsMoving && !Plugin.Vnavmesh.IsPathfinding && nodeDist > 3.5f)
         {
             Plugin.Vnavmesh.MoveTo(currentTargetNode.Position, fly: Plugin.Config.AutoFly);
@@ -346,16 +367,15 @@ public class GatheringStateMachine
                 uint score = Plugin.StellarMissions.ActiveMissionScore;
                 StatusMessage = $"{Plugin.StellarMissions.ActiveMissionName} (Score: {score})";
 
+                // Mission complete condition: score > 0 / fish caught!
                 if (score > 0)
                 {
-                    // Target fish caught!
-                    Plugin.Config.TotalItemsGathered++;
-                    Plugin.Config.TotalNodesGathered++;
-                    Plugin.Config.Save();
+                    Plugin.Log.Info($"[Auto Cosmic Grind] Mission score achieved: {score}! Proceeding to turn in.");
+                    TransitionTo(BotState.TurningIn, $"Survey complete (Score: {score}). Turning in...");
+                    return;
                 }
 
-                // If AutoHook has finished or quit fishing, keep cycling
-                if (!isFishing && !isSpearfishing && (DateTime.UtcNow - stateEnteredTime).TotalSeconds > 5.0)
+                if (!isFishing && !isSpearfishing && (DateTime.UtcNow - stateEnteredTime).TotalSeconds > 4.0)
                 {
                     Plugin.AutoHook.StartAutoHook();
                 }
@@ -374,23 +394,13 @@ public class GatheringStateMachine
                 return;
             }
 
-            // Catch complete
-            Plugin.Config.TotalItemsGathered++;
-            Plugin.Config.TotalNodesGathered++;
-            Plugin.Config.Save();
-
-            if (currentTargetNode != null)
-            {
-                Tracker.BlacklistNode(currentTargetNode.EntityId, 20.0);
-            }
-
-            TransitionTo(BotState.PostGatherDelay, $"Catches recorded. Total Surveys: {Plugin.Config.TotalNodesGathered}");
+            TransitionTo(BotState.PostGatherDelay, "Catches recorded.");
             return;
         }
 
+        // Miner (16) or Botanist (17)
         if (!AddonHandler.IsAddonOpen())
         {
-            // Node gathering completed!
             Plugin.Config.TotalNodesGathered++;
             Plugin.Config.Save();
 
@@ -399,12 +409,81 @@ public class GatheringStateMachine
                 Tracker.BlacklistNode(currentTargetNode.EntityId, 25.0);
             }
 
+            // If active Stellar Mission was ongoing, check if it can be turned in
+            var activeId = Plugin.StellarMissions.ActiveMissionId;
+            if (activeId != 0 && Plugin.Config.AutoTurnInMission)
+            {
+                TransitionTo(BotState.TurningIn, "Node harvested. Reporting Stellar Mission...");
+                return;
+            }
+
             TransitionTo(BotState.PostGatherDelay, $"Node harvested. Total Nodes: {Plugin.Config.TotalNodesGathered}");
             return;
         }
 
         AddonHandler.ProcessGatheringCycle();
         StatusMessage = "Extracting cosmic materials...";
+    }
+
+    private void ProcessTurningIn()
+    {
+        Plugin.AutoHook.StopFishing();
+
+        var activeId = Plugin.StellarMissions.ActiveMissionId;
+        if (activeId != 0)
+        {
+            lastTurnedInMission = activeId;
+            Plugin.StellarMissions.ReportMission();
+            Plugin.Config.TotalNodesGathered++;
+            Plugin.Config.TotalItemsGathered++;
+            Plugin.Config.Save();
+            Plugin.Chat.Print($"[Auto Cosmic Grind] Successfully turned in Stellar Mission #{activeId}!");
+        }
+
+        if (Plugin.Config.ReturnToBaseAfterTurnIn)
+        {
+            var player = Plugin.Objects.LocalPlayer;
+            if (player != null && Vector3.Distance(player.Position, StellarMissionHandler.AuxesiaBaseSpot) > 10.0f)
+            {
+                currentDestination = StellarMissionHandler.AuxesiaBaseSpot;
+                lastNavPosition = player.Position;
+                lastNavProgressTime = DateTime.UtcNow;
+
+                if (Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly))
+                {
+                    TransitionTo(BotState.ReturningToBase, "Mission turned in! Returning to Mission Counter...");
+                    return;
+                }
+            }
+        }
+
+        TransitionTo(BotState.PostGatherDelay, "Mission turned in successfully.");
+    }
+
+    private void ProcessReturningToBase(Vector3 playerPos)
+    {
+        float dist = Vector3.Distance(playerPos, currentDestination);
+        if (dist <= 6.0f)
+        {
+            Plugin.Vnavmesh.Stop();
+            TransitionTo(BotState.Idle, "Returned to Stellar Mission counter. Ready for next mission.");
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        if (Vector3.Distance(playerPos, lastNavPosition) > 1.5f)
+        {
+            lastNavPosition = playerPos;
+            lastNavProgressTime = now;
+        }
+        else if ((now - lastNavProgressTime).TotalSeconds > 15.0)
+        {
+            Plugin.Vnavmesh.Stop();
+            TransitionTo(BotState.Idle, "Arrived near mission hub.");
+            return;
+        }
+
+        StatusMessage = $"Returning to Base Counter: {dist:F1}m remaining";
     }
 
     private void TransitionTo(BotState newState, string message)

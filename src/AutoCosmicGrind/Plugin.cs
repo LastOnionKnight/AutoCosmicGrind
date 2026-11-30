@@ -97,8 +97,24 @@ public sealed class Plugin : IDalamudPlugin
             case "status":
                 Chat.Print($"[Auto Cosmic Grind] State: {StateMachine.CurrentState}, Running: {Config.IsRunning}, Nodes: {Config.TotalNodesGathered}, Items: {Config.TotalItemsGathered}");
                 break;
+            case "menu":
+            case "gui":
+            case "window":
+                MainWindow.IsOpen = true;
+                Config.IsCompact = false;
+                Config.Save();
+                break;
             default:
-                MainWindow.IsOpen = !MainWindow.IsOpen;
+                if (!MainWindow.IsOpen)
+                {
+                    MainWindow.IsOpen = true;
+                    Config.IsCompact = false;
+                    Config.Save();
+                }
+                else
+                {
+                    MainWindow.IsOpen = false;
+                }
                 break;
         }
     }

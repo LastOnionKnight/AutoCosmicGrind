@@ -24,6 +24,11 @@ public class Configuration : IPluginConfiguration
     public bool AutoExtractMateria { get; set; } = true;
     public bool StopOnInventoryFull { get; set; } = true;
 
+    // Stellar Missions Automation
+    public bool AutoTurnInMission { get; set; } = true;
+    public bool ReturnToBaseAfterTurnIn { get; set; } = true;
+    public bool AutoAcceptMissions { get; set; } = true;
+
     // AutoHook / Fisher Integration
     public bool EnableAutoHookIntegration { get; set; } = true;
     public bool AutoFishMode { get; set; } = true;
@@ -33,7 +38,7 @@ public class Configuration : IPluginConfiguration
     public int TotalItemsGathered { get; set; } = 0;
 
     // UI
-    public bool IsCompact { get; set; } = true;
+    public bool IsCompact { get; set; } = false; // Default to full expanded dashboard
     public int SelectedPage { get; set; } = 0;
     public Vector4 AccentColor { get; set; } = new(0.84f, 0.48f, 0.24f, 1.0f); // Onion Knight Ember
     public float UiScale { get; set; } = 1.0f;

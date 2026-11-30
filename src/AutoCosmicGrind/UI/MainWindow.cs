@@ -263,8 +263,8 @@ public class MainWindow : Window
         float btnSize = 36.0f;
         float curY = pos.Y + 8.0f;
 
-        string[] tabLabels = { "⛏", "⚙", "🔌", "📜", "ℹ" };
-        string[] tabTooltips = { "Gathering Dashboard", "Settings & GP Optimization", "Assistant Plugins & Ecosystem", "Session Activity Log", "About & Controls" };
+        string[] tabLabels = { "⛏", "✦", "⚙", "🔌", "📜", "ℹ" };
+        string[] tabTooltips = { "Gathering Dashboard", "Stellar Missions & Turn-In", "Settings & GP Optimization", "Assistant Plugins & Ecosystem", "Session Activity Log", "About & Controls" };
 
         for (int i = 0; i < tabLabels.Length; i++)
         {
@@ -299,15 +299,18 @@ public class MainWindow : Window
                 DrawGrindPage(cfg, sm);
                 break;
             case 1:
-                DrawSettingsPage(cfg, sm);
+                DrawMissionsPage(cfg, sm);
                 break;
             case 2:
-                DrawPluginsPage();
+                DrawSettingsPage(cfg, sm);
                 break;
             case 3:
-                DrawLogPage();
+                DrawPluginsPage();
                 break;
             case 4:
+                DrawLogPage();
+                break;
+            case 5:
                 DrawAboutPage();
                 break;
         }
@@ -395,6 +398,97 @@ public class MainWindow : Window
             string hookStatus = player.ClassJob.RowId == 18 ? (Plugin.AutoHook.IsInstalled ? " · [AutoHook Linked]" : " · [AutoHook Standby]") : "";
             ImGui.TextUnformatted($"{player.Name} | GP: {player.CurrentGp}/{player.MaxGp} | Job: {player.ClassJob.ValueNullable?.Abbreviation ?? player.ClassJob.RowId.ToString()}{hookStatus}");
         }
+    }
+
+    private void DrawMissionsPage(Configuration cfg, GatheringStateMachine sm)
+    {
+        bool dirty = false;
+        var accent = cfg.AccentColor;
+        float availW = ImGui.GetContentRegionAvail().X;
+
+        ImGui.TextColored(accent, "Stellar Missions & Autonomous Turn-In");
+        ImGui.Separator();
+        ImGui.Spacing();
+
+        // Active Mission Overview Card
+        var cur = ImGui.GetCursorScreenPos();
+        var dl = ImGui.GetWindowDrawList();
+        Vector2 cardSize = new(availW, 88.0f);
+        dl.AddRectFilled(cur, cur + cardSize, ImGui.GetColorU32(new Vector4(0.10f, 0.12f, 0.18f, 0.75f)), 6.0f);
+        dl.AddRect(cur, cur + cardSize, ImGui.GetColorU32(new Vector4(0.25f, 0.55f, 0.95f, 0.40f)), 6.0f);
+
+        dl.AddText(cur + new Vector2(10, 8), ImGui.GetColorU32(new Vector4(0.40f, 0.70f, 1.0f, 1f)), "ACTIVE MISSION STATUS");
+
+        ushort activeId = Plugin.StellarMissions.ActiveMissionId;
+        string mName = Plugin.StellarMissions.ActiveMissionName;
+        uint score = Plugin.StellarMissions.ActiveMissionScore;
+
+        if (activeId != 0)
+        {
+            dl.AddText(cur + new Vector2(10, 28), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 1f)), $"✦ {mName} (ID: {activeId})");
+            dl.AddText(cur + new Vector2(10, 48), ImGui.GetColorU32(new Vector4(0.85f, 0.75f, 0.45f, 1f)), $"Current Score: {score}  |  Loop State: {sm.CurrentState}");
+            dl.AddText(cur + new Vector2(10, 68), ImGui.GetColorU32(new Vector4(0.6f, 0.75f, 0.9f, 1f)), $"Status: {sm.StatusMessage}");
+        }
+        else
+        {
+            dl.AddText(cur + new Vector2(10, 30), ImGui.GetColorU32(new Vector4(0.7f, 0.7f, 0.75f, 1f)), "No active Stellar Mission. Open Stellar Missions counter or click Initiate below.");
+            dl.AddText(cur + new Vector2(10, 52), ImGui.GetColorU32(new Vector4(0.5f, 0.5f, 0.55f, 1f)), "Auto Cosmic Grind automatically paths to the objective upon accepting any mission.");
+        }
+        ImGui.Dummy(cardSize);
+
+        ImGui.Spacing();
+        ImGui.TextColored(accent, "Autonomous Mission Lifecycle");
+        ImGui.Separator();
+
+        bool autoAccept = cfg.AutoAcceptMissions;
+        if (ImGui.Checkbox("Auto-Accept Missions when Counter is Open", ref autoAccept))
+        {
+            cfg.AutoAcceptMissions = autoAccept;
+            dirty = true;
+        }
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Automatically initiates selected Stellar Mission when standing at the mission counter.");
+
+        bool autoTurnin = cfg.AutoTurnInMission;
+        if (ImGui.Checkbox("Auto-Turn In upon Completion (ReportMission)", ref autoTurnin))
+        {
+            cfg.AutoTurnInMission = autoTurnin;
+            dirty = true;
+        }
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Automatically completes and reports the mission as soon as objectives or score are achieved.");
+
+        bool returnBase = cfg.ReturnToBaseAfterTurnIn;
+        if (ImGui.Checkbox("Return to Base Mission Counter after Turn-In", ref returnBase))
+        {
+            cfg.ReturnToBaseAfterTurnIn = returnBase;
+            dirty = true;
+        }
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Routes player back to the Stellar Mission counter via vnavmesh after turning in.");
+
+        ImGui.Spacing();
+        ImGui.TextColored(accent, "Manual Mission Controls");
+        ImGui.Separator();
+        ImGui.Spacing();
+
+        if (ImGui.Button("Initiate Emerald Springs (FSH 100)##btnInit1663", new Vector2(240, 28)))
+        {
+            Plugin.StellarMissions.InitiateMission(1663);
+            cfg.IsRunning = true;
+            dirty = true;
+        }
+        ImGui.SameLine();
+
+        if (ImGui.Button("Turn In Current Mission Now##btnReportNow", new Vector2(200, 28)))
+        {
+            Plugin.StellarMissions.ReportMission();
+        }
+        ImGui.SameLine();
+
+        if (ImGui.Button("Path to Base Counter##btnNavBase", new Vector2(180, 28)))
+        {
+            Plugin.Vnavmesh.MoveTo(StellarMissionHandler.AuxesiaBaseSpot, fly: cfg.AutoFly);
+        }
+
+        if (dirty) cfg.Save();
     }
 
     private void DrawSettingsPage(Configuration cfg, GatheringStateMachine sm)
