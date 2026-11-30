@@ -245,13 +245,28 @@ public class GatheringStateMachine
             }
         }
 
-        // 2. If no mission is active: check if we need to return to Base Counter first
+        // 2. If no mission is active: check if cosmic research is capped or next mission should be accepted
         if (activeId == 0)
         {
             var baseSpot = StellarMissionHandler.AuxesiaBaseSpot;
             float distToBase = Vector3.Distance(playerPos, baseSpot);
 
-            // If far from base and configured to return, navigate back on mount
+            // Check if Cosmic Research analytical datasets are capped!
+            // "Report is where to turn in unless we're reporting that our cosmic research is capped"
+            int classIdx = CosmicResearchTracker.GetClassIndexForJobId(player.ClassJob.RowId);
+            var researchProg = CosmicResearchTracker.GetProgress(classIdx);
+            if (researchProg.IsCompleted)
+            {
+                if (distToBase > 12.0f)
+                {
+                    StartNavigation(baseSpot, isFishing: false, "Researchingway (Research Capped)");
+                    return;
+                }
+                StatusMessage = "Cosmic Research capped! Submit research with Researchingway at base.";
+                return;
+            }
+
+            // If user explicitly configured return to base
             if (Plugin.Config.ReturnToBaseAfterTurnIn && distToBase > 12.0f)
             {
                 if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Fishing])
@@ -516,18 +531,14 @@ public class GatheringStateMachine
             {
                 if (Plugin.StellarMissions.IsActiveMissionComplete)
                 {
-                    // Mission is complete! We MUST be heading to the Base Counter to turn it in.
-                    // If we were still pathing towards a fishing spot, redirect towards the base counter now.
+                    // Mission is complete! Report it immediately without running anywhere.
                     if (isNavigatingToFishingSpot)
                     {
-                        Plugin.Log.Info("[Auto Cosmic Grind] Mission complete while pathing to spot. Rerouting to Base Counter...");
-                        StartNavigation(StellarMissionHandler.AuxesiaBaseSpot, isFishing: false, "Stellar Mission Counter");
+                        Plugin.Log.Info("[Auto Cosmic Grind] Mission complete while pathing to spot. Stopping to report mission...");
+                        Plugin.Vnavmesh.Stop();
+                        TransitionTo(BotState.TurningIn, "Mission objective satisfied. Reporting mission...");
                         return;
                     }
-
-                    // If we are already heading to the base counter (!isNavigatingToFishingSpot), DO NOT STOP!
-                    // Let navigation proceed normally. When we arrive at the counter (handled in Section 2 below),
-                    // it will safely dismount and transition to BotState.TurningIn.
                 }
                 else
                 {
@@ -835,7 +846,7 @@ public class GatheringStateMachine
                     Plugin.Log.Info($"[Auto Cosmic Grind] Mission complete criteria satisfied! Stopping AutoHook and turning in.");
                     LogManager.Mission("Mission complete criteria satisfied! Preparing turn-in sequence...");
                     Plugin.AutoHook.StopFishing();
-                    TransitionTo(BotState.TurningIn, $"Survey complete! Returning to counter...");
+                    TransitionTo(BotState.TurningIn, $"Survey complete! Submitting mission report...");
                     return;
                 }
 
@@ -913,70 +924,13 @@ public class GatheringStateMachine
             return;
         }
 
-        // 2. If far from Base Counter, return to base FIRST before reporting!
-        var player = Plugin.Objects.LocalPlayer;
-        if (player != null && Vector3.Distance(player.Position, StellarMissionHandler.AuxesiaBaseSpot) > 12.0f)
-        {
-            // If currently casting (e.g. channeling Stellar Return or Teleport), wait
-            if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Casting] ||
-                Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas])
-            {
-                StatusMessage = "Returning to Base Hub via Stellar Return...";
-                return;
-            }
-
-            float distToBase = Vector3.Distance(player.Position, StellarMissionHandler.AuxesiaBaseSpot);
-
-            // Fast Travel: If far from base (> 25m) and enabled, use Stellar Return (Duty Action 1)!
-            if (Plugin.Config.UseStellarReturn && distToBase > 25.0f && !stellarReturnAttempted)
-            {
-                if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
-                    Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
-                {
-                    Dismount();
-                    StatusMessage = "Dismounting to use Stellar Return...";
-                    return;
-                }
-
-                StatusMessage = "Using Stellar Return (Duty Action 1) to return to base hub...";
-                LogManager.Mission("Using Stellar Return (Duty Action 1) to return to base hub...");
-                stellarReturnAttempted = true;
-                stellarReturnTime = now;
-                TryUseStellarReturn();
-                return;
-            }
-
-            // If Stellar Return was triggered, give it up to 4.0s to complete teleport
-            if (stellarReturnAttempted && (now - stellarReturnTime).TotalSeconds < 4.0)
-            {
-                StatusMessage = "Waiting for Stellar Return teleport...";
-                return;
-            }
-
-            // Fallback / Final stretch: ground navigation to Base Counter (fly: false)
-            StartNavigation(StellarMissionHandler.AuxesiaBaseSpot, isFishing: false, "Stellar Mission Counter");
-            return;
-        }
-
-        // Arrived within 12m of Base Counter! Reset Stellar Return flag
-        stellarReturnAttempted = false;
-
-        // At Base Counter: ensure dismounted on foot before submitting report
-        if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
-            Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
-        {
-            Dismount();
-            StatusMessage = "Dismounting at Base Counter...";
-            return;
-        }
-
-        // 3. We are at the Mission Counter! Report the mission.
+        // Report mission directly right where the player stands! No running back to base!
         var activeId = Plugin.StellarMissions.ActiveMissionId;
         if (activeId != 0)
         {
             if (!hasReportedCurrentMission)
             {
-                StatusMessage = $"Submitting Stellar Mission #{activeId}...";
+                StatusMessage = $"Submitting Stellar Mission #{activeId} via Report...";
                 lastTurnedInMission = activeId;
                 Plugin.StellarMissions.ReportMission();
                 hasReportedCurrentMission = true;
@@ -984,10 +938,10 @@ public class GatheringStateMachine
                 return;
             }
 
-            // Wait up to 3 seconds for game server to process turn-in and clear ActiveMissionId
+            // Wait up to 3 seconds for game server to process report and clear ActiveMissionId
             if (Plugin.StellarMissions.ActiveMissionId != 0 && (now - reportMissionTime).TotalSeconds < 3.0)
             {
-                StatusMessage = "Finalizing mission turn-in...";
+                StatusMessage = "Finalizing mission report...";
                 return;
             }
 
@@ -995,8 +949,8 @@ public class GatheringStateMachine
             Plugin.Config.TotalNodesGathered++;
             Plugin.Config.TotalItemsGathered++;
             Plugin.Config.Save();
-            Plugin.Chat.Print($"[Auto Cosmic Grind] Successfully turned in Stellar Mission #{activeId}! (Session Total: {Plugin.Config.TotalMissionsCompleted})");
-            LogManager.Mission($"Turned in mission #{activeId} successfully.");
+            Plugin.Chat.Print($"[Auto Cosmic Grind] Successfully reported Stellar Mission #{activeId}! (Session Total: {Plugin.Config.TotalMissionsCompleted})");
+            LogManager.Mission($"Reported mission #{activeId} successfully.");
             Plugin.StellarMissions.MissionCatchesThisRun = 0;
             Plugin.StellarMissions.LastTrackedMissionId = 0;
         }
@@ -1028,7 +982,42 @@ public class GatheringStateMachine
             }
         }
 
-        TransitionTo(BotState.PostGatherDelay, "Mission turned in. Preparing next mission...");
+        // Check if Cosmic Research analytical datasets are capped!
+        // "Report is where to turn in unless we're reporting that our cosmic research is capped"
+        var player = Plugin.Objects.LocalPlayer;
+        int classIndex = CosmicResearchTracker.GetClassIndexForJobId(player != null ? player.ClassJob.RowId : 18);
+        var researchProgress = CosmicResearchTracker.GetProgress(classIndex);
+        if (researchProgress.IsCompleted)
+        {
+            Plugin.Chat.Print("[Auto Cosmic Grind] Cosmic Research analytical datasets capped! Returning to Base Hub to submit research with Researchingway...");
+            LogManager.Mission("Cosmic Research analytical datasets capped! Returning to Base Hub to submit research with Researchingway.");
+
+            float distToBase = player != null ? Vector3.Distance(player.Position, StellarMissionHandler.AuxesiaBaseSpot) : 0;
+            if (Plugin.Config.UseStellarReturn && distToBase > 25.0f && !stellarReturnAttempted)
+            {
+                if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
+                    Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
+                {
+                    Dismount();
+                }
+                stellarReturnAttempted = true;
+                stellarReturnTime = now;
+                TryUseStellarReturn();
+                return;
+            }
+
+            StartNavigation(StellarMissionHandler.AuxesiaBaseSpot, isFishing: false, "Researchingway (Research Capped)");
+            return;
+        }
+
+        // Only return to base if user explicitly enabled it
+        if (Plugin.Config.ReturnToBaseAfterTurnIn)
+        {
+            StartNavigation(StellarMissionHandler.AuxesiaBaseSpot, isFishing: false, "Base Counter");
+            return;
+        }
+
+        TransitionTo(BotState.PostGatherDelay, "Mission reported. Preparing next mission...");
     }
 
     private unsafe void ProcessReturningToBase(Vector3 playerPos)

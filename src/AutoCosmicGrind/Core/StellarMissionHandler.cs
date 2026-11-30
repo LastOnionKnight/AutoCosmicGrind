@@ -245,6 +245,46 @@ public class StellarMissionHandler
         }
     }
 
+    public unsafe (uint Silver, uint Gold, uint Current) GetMissionRequirementsFromAddon()
+    {
+        try
+        {
+            var ptr = Plugin.GameGui.GetAddonByName("WKSMissionInfomation");
+            if (ptr.Address == nint.Zero) return (0, 0, 0);
+            var addon = (AtkUnitBase*)ptr.Address;
+            if (addon == null || !addon->IsVisible) return (0, 0, 0);
+
+            uint silver = 0, gold = 0, current = 0;
+            var numbers = new List<uint>();
+            for (int i = 0; i < addon->UldManager.NodeListCount; i++)
+            {
+                var node = addon->UldManager.NodeList[i];
+                if (node == null || node->Type != NodeType.Text) continue;
+                var textNode = (AtkTextNode*)node;
+                var text = textNode->NodeText.ToString();
+                if (string.IsNullOrWhiteSpace(text)) continue;
+
+                var clean = text.Replace(",", "").Trim();
+                if (uint.TryParse(clean, out var val) && val > 0)
+                {
+                    numbers.Add(val);
+                }
+            }
+
+            if (numbers.Count >= 2)
+            {
+                numbers.Sort();
+                silver = numbers[^2];
+                gold = numbers[^1];
+            }
+            return (silver, gold, current);
+        }
+        catch
+        {
+            return (0, 0, 0);
+        }
+    }
+
     public unsafe bool IsActiveMissionComplete
     {
         get
@@ -273,16 +313,23 @@ public class StellarMissionHandler
             if ((DateTime.UtcNow - MissionStartTime).TotalSeconds < 2.0)
                 return false;
 
-            // 1. Catches/gathered items in this run reached requirement
-            if (MissionCatchesThisRun >= RequiredCatchesForMission)
-                return true;
-
-            // 2. Score achieved during this run (e.g. for collectables)
             uint curScore = mgr->State.CurrentMission.ScoreUInt;
+
+            // 1. Custom target score if explicitly set by user (> 1)
             if (Plugin.Config.TargetScorePerMission > 1 && curScore >= (uint)Plugin.Config.TargetScorePerMission)
                 return true;
 
-            if (curScore > StartingScoreThisRun && curScore > 0)
+            // 2. Read requirements from the active Mission in Progress window
+            var (silver, gold, _) = GetMissionRequirementsFromAddon();
+            if (silver > 0)
+            {
+                if (Plugin.Config.RequireGoldRating && gold > 0)
+                    return curScore >= gold;
+                return curScore >= silver;
+            }
+
+            // 3. Catches/gathered items in this run reached requirement
+            if (RequiredCatchesForMission > 0 && MissionCatchesThisRun >= RequiredCatchesForMission)
                 return true;
 
             return false;

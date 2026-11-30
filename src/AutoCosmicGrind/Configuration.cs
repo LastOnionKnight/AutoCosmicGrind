@@ -16,7 +16,8 @@ public class Configuration : IPluginConfiguration
     public bool ContinuousLoop { get; set; } = true;
     public bool AutoAcceptMissions { get; set; } = true;
     public bool AutoTurnInMission { get; set; } = true;
-    public bool ReturnToBaseAfterTurnIn { get; set; } = true;
+    public bool ReturnToBaseAfterTurnIn { get; set; } = false; // Stay in field; only return to base if cosmic research is capped
+    public bool RequireGoldRating { get; set; } = false; // If true, wait for Gold Star before reporting; if false, report as soon as Silver Star is achieved
     public int MaxMissionsToRun { get; set; } = 0; // 0 = unlimited
     public bool EnableTimeLimit { get; set; } = false; // Duration limit switch
     public int ExecutionDurationMinutes { get; set; } = 60; // How long to run in minutes

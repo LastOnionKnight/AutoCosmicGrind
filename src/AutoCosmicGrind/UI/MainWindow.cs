@@ -713,11 +713,26 @@ public class MainWindow : Window
             dirty = true;
         }
 
+        bool requireGold = cfg.RequireGoldRating;
+        if (ImGui.Checkbox("Require Gold Star Rating before Reporting (Default: Silver)", ref requireGold))
+        {
+            cfg.RequireGoldRating = requireGold;
+            dirty = true;
+        }
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.SetTooltip("If enabled, will continue fishing until Gold Star requirement is reached.\nIf disabled, will report as soon as Silver Star requirement is met.");
+        }
+
         bool returnBase = cfg.ReturnToBaseAfterTurnIn;
-        if (ImGui.Checkbox("Return to Base Mission Counter after Turn-In", ref returnBase))
+        if (ImGui.Checkbox("Return to Base Counter after Reporting (Default: stay in field)", ref returnBase))
         {
             cfg.ReturnToBaseAfterTurnIn = returnBase;
             dirty = true;
+        }
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.SetTooltip("By default, missions are reported remotely from the field. You only return to base when Cosmic Research is capped.");
         }
 
         ImGui.Spacing();
