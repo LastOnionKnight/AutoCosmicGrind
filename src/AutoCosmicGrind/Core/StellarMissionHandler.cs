@@ -136,23 +136,19 @@ public class StellarMissionHandler
     {
         var player = Plugin.Objects.LocalPlayer;
 
-        // 1. If player is actively fishing or already within 25m of a pond, preserve position!
-        if (player != null)
+        // 1. If player is actively fishing right now, preserve their active fishing spot
+        if (player != null && Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Fishing])
         {
-            if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Fishing] ||
-                TryGetNearbyPond(player.Position, out _))
-            {
-                return new MissionInfo(
-                    missionId,
-                    Plugin.StellarMissions.ActiveMissionId == missionId ? Plugin.StellarMissions.ActiveMissionName : $"Stellar Mission #{missionId}",
-                    18,
-                    100,
-                    player.Position,
-                    player.Position,
-                    48083,
-                    string.Empty
-                );
-            }
+            return new MissionInfo(
+                missionId,
+                Plugin.StellarMissions.ActiveMissionId == missionId ? Plugin.StellarMissions.ActiveMissionName : $"Stellar Mission #{missionId}",
+                18,
+                100,
+                player.Position,
+                player.Position,
+                48083,
+                string.Empty
+            );
         }
 
         // 2. Dynamic resolution from Lumina game data across all 11 classes
@@ -166,13 +162,23 @@ public class StellarMissionHandler
                 byte job = 18;
                 foreach (var cat in row.ClassJobCategory)
                 {
-                    if (cat.IsValid)
+                    if (cat.IsValid && cat.RowId != 0)
                     {
                         var catName = cat.Value.Name.ExtractText();
-                        if (catName.Contains("MIN")) job = 16;
-                        else if (catName.Contains("BTN")) job = 17;
-                        else if (catName.Contains("FSH")) job = 18;
-                        else job = 8; // Crafters
+                        if (string.IsNullOrWhiteSpace(catName)) continue;
+                        if (catName.Contains("MIN")) { job = 16; break; }
+                        if (catName.Contains("BTN")) { job = 17; break; }
+                        if (catName.Contains("FSH")) { job = 18; break; }
+                        if (catName.Contains("CRP")) { job = 8; break; }
+                        if (catName.Contains("BSM")) { job = 9; break; }
+                        if (catName.Contains("ARM")) { job = 10; break; }
+                        if (catName.Contains("GSM")) { job = 11; break; }
+                        if (catName.Contains("LTW")) { job = 12; break; }
+                        if (catName.Contains("WVR")) { job = 13; break; }
+                        if (catName.Contains("ALC")) { job = 14; break; }
+                        if (catName.Contains("CUL")) { job = 15; break; }
+                        job = 8;
+                        break;
                     }
                 }
 
@@ -456,14 +462,6 @@ public class StellarMissionHandler
                 LogManager.Mission("Character mounted. Dismounting before initiating mission...");
                 Plugin.CommandManager.ProcessCommand("/dismount");
                 return false;
-            }
-
-            var agent = FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentWKSMission.Instance();
-            if (agent != null)
-            {
-                LogManager.Mission($"Initiating Stellar Mission #{missionId} via AgentWKSMission...");
-                agent->StartMission(missionId);
-                return true;
             }
 
             var mgr = WKSManager.Instance();
