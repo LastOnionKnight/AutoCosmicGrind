@@ -15,6 +15,14 @@ public class AutoHookIntegration
     {
         try
         {
+            // Try AutoHook IPC SetPluginState(true)
+            try
+            {
+                var sub = Plugin.PluginInterface.GetIpcSubscriber<bool, object>("AutoHook.SetPluginState");
+                sub.InvokeAction(true);
+            }
+            catch { }
+
             if (Plugin.CommandManager.Commands.ContainsKey("/ahstart"))
             {
                 Plugin.CommandManager.ProcessCommand("/ahstart");
@@ -39,10 +47,30 @@ public class AutoHookIntegration
         return false;
     }
 
+    public void ApplyPreset(string base64Preset)
+    {
+        if (string.IsNullOrWhiteSpace(base64Preset)) return;
+        try
+        {
+            var sub = Plugin.PluginInterface.GetIpcSubscriber<string, object>("AutoHook.CreateAndSelectAnonymousPreset");
+            sub.InvokeAction(base64Preset);
+            Plugin.Log.Info("[Auto Cosmic Grind] Injected anonymous AutoHook preset.");
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Debug(ex, "Could not inject AutoHook preset via IPC.");
+        }
+    }
+
     public unsafe void StopFishing()
     {
         try
         {
+            if (Plugin.CommandManager.Commands.ContainsKey("/ahstop"))
+            {
+                Plugin.CommandManager.ProcessCommand("/ahstop");
+            }
+
             var am = ActionManager.Instance();
             if (am != null && am->GetActionStatus(ActionType.Action, 299) == 0)
             {

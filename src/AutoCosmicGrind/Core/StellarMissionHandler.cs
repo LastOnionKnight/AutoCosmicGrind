@@ -1,0 +1,117 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using FFXIVClientStructs.FFXIV.Client.Game;
+using FFXIVClientStructs.FFXIV.Client.Game.WKS;
+using FFXIVClientStructs.FFXIV.Component.GUI;
+
+namespace AutoCosmicGrind.Core;
+
+public record MissionInfo(
+    ushort Id,
+    string Name,
+    uint JobId,
+    int Level,
+    Vector3 FishingSpot,
+    Vector3 FacePosition,
+    uint RequiredBaitId,
+    string AutoHookPreset
+);
+
+public class StellarMissionHandler
+{
+    // Well-known Dawntrail Cosmic Exploration missions
+    public static readonly Dictionary<ushort, MissionInfo> KnownMissions = new()
+    {
+        [1663] = new MissionInfo(
+            1663,
+            "Emerald Springs Specimen Survey",
+            18, // FSH
+            100,
+            new Vector3(-685.48f, 57.15f, 448.15f),
+            new Vector3(-684.29f, 57.14f, 449.44f),
+            48083, // Auxesia Bait
+            "AH6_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"
+        )
+    };
+
+    public unsafe bool IsWKSMissionAddonOpen
+    {
+        get
+        {
+            var ptr = Plugin.GameGui.GetAddonByName("WKSMission");
+            if (ptr.Address == nint.Zero) return false;
+            var addon = (AtkUnitBase*)ptr.Address;
+            return addon != null && addon->IsVisible;
+        }
+    }
+
+    public unsafe ushort ActiveMissionId
+    {
+        get
+        {
+            var mgr = WKSManager.Instance();
+            if (mgr == null) return 0;
+            return mgr->State.CurrentMission.MissionUnitRowId;
+        }
+    }
+
+    public unsafe uint ActiveMissionScore
+    {
+        get
+        {
+            var mgr = WKSManager.Instance();
+            if (mgr == null) return 0;
+            return mgr->State.CurrentMission.ScoreUInt;
+        }
+    }
+
+    public unsafe string ActiveMissionName
+    {
+        get
+        {
+            var id = ActiveMissionId;
+            if (id != 0 && KnownMissions.TryGetValue(id, out var info))
+                return info.Name;
+            if (id != 0)
+                return $"Stellar Mission #{id}";
+            return "None";
+        }
+    }
+
+    public unsafe bool InitiateMission(ushort missionId)
+    {
+        try
+        {
+            var mgr = WKSManager.Instance();
+            if (mgr != null && mgr->MissionModule != null)
+            {
+                Plugin.Log.Info($"[Auto Cosmic Grind] Initiating Stellar Mission #{missionId} via WKSManager...");
+                mgr->MissionModule->InitiateMission(missionId);
+                return true;
+            }
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Error(ex, $"Failed to initiate Stellar Mission #{missionId}.");
+        }
+        return false;
+    }
+
+    public unsafe void FacePosition(Vector3 targetPos)
+    {
+        try
+        {
+            var am = ActionManager.Instance();
+            if (am != null)
+            {
+                Vector3 pos = targetPos;
+                am->AutoFaceTargetPosition(&pos);
+            }
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, "Failed to auto-face fishing target.");
+        }
+    }
+}

@@ -28,21 +28,23 @@ public class MainWindow : Window
 
         if (cfg.IsCompact)
         {
+            Flags |= ImGuiWindowFlags.AlwaysAutoResize;
             SizeConstraints = new WindowSizeConstraints
             {
-                MinimumSize = new Vector2(720, 42),
-                MaximumSize = new Vector2(1000, 42)
+                MinimumSize = new Vector2(600, 44),
+                MaximumSize = new Vector2(1200, 44)
             };
-            Size = new Vector2(780, 42);
+            ImGui.SetNextWindowSize(new Vector2(Size?.X ?? 740, 44), ImGuiCond.Always);
         }
         else
         {
+            Flags &= ~ImGuiWindowFlags.AlwaysAutoResize;
             SizeConstraints = new WindowSizeConstraints
             {
                 MinimumSize = new Vector2(720, 480),
                 MaximumSize = new Vector2(1000, 650)
             };
-            Size = new Vector2(780, 500);
+            ImGui.SetNextWindowSize(new Vector2(780, 500), ImGuiCond.Appearing);
         }
 
         WindowChrome.Push(look);
@@ -70,18 +72,19 @@ public class MainWindow : Window
             if (eventLogs.Count > 40) eventLogs.RemoveAt(eventLogs.Count - 1);
         }
 
-        // Draw outer glass panel
-        DrawGlassShell(dl, winPos, winSize, look);
+        // Draw outer glass panel (strictly 44px when compact)
+        var shellSize = cfg.IsCompact ? new Vector2(winSize.X, 44.0f) : winSize;
+        DrawGlassShell(dl, winPos, shellSize, look);
 
-        // 1. Draw Header Ribbon (42px)
-        DrawHeaderRibbon(dl, winPos, winSize.X, 42.0f, cfg, sm);
+        // 1. Draw Header Ribbon (44px)
+        DrawHeaderRibbon(dl, winPos, winSize.X, 44.0f, cfg, sm);
 
         // 2. If Expanded, Draw Navigation Rail + Page Content + Bottom Action Dock
         if (!cfg.IsCompact)
         {
-            float contentTop = winPos.Y + 44.0f;
+            float contentTop = winPos.Y + 46.0f;
             float dockHeight = 48.0f;
-            float contentHeight = winSize.Y - 44.0f - dockHeight;
+            float contentHeight = winSize.Y - 46.0f - dockHeight;
 
             // Nav Rail on Left (52px wide)
             float railWidth = 52.0f;
@@ -219,6 +222,38 @@ public class MainWindow : Window
         dl.AddRect(chipMin, chipMax, ImGui.GetColorU32(new Vector4(0.4f, 0.4f, 0.48f, 0.3f)), 10.0f);
         string countText = $"✦ {cfg.TotalNodesGathered}n / {cfg.TotalItemsGathered}i";
         dl.AddText(new Vector2(chipMin.X + 8.0f, midY - 7.0f), ImGui.GetColorU32(new Vector4(0.85f, 0.75f, 0.45f, 1f)), countText);
+
+        // Stellar Mission Quick Action on Ribbon
+        if (Plugin.StellarMissions.IsWKSMissionAddonOpen || Plugin.StellarMissions.ActiveMissionId != 0)
+        {
+            if (Plugin.StellarMissions.ActiveMissionId != 0)
+            {
+                rightX -= 180.0f;
+                Vector2 missionChipMin = new(rightX, midY - 10.0f);
+                Vector2 missionChipMax = missionChipMin + new Vector2(172.0f, 20.0f);
+                dl.AddRectFilled(missionChipMin, missionChipMax, ImGui.GetColorU32(new Vector4(0.20f, 0.45f, 0.85f, 0.30f)), 10.0f);
+                dl.AddRect(missionChipMin, missionChipMax, ImGui.GetColorU32(new Vector4(0.35f, 0.65f, 1.0f, 0.60f)), 10.0f);
+                string mText = $"🎣 {Plugin.StellarMissions.ActiveMissionName} ({Plugin.StellarMissions.ActiveMissionScore})";
+                dl.AddText(new Vector2(missionChipMin.X + 6.0f, midY - 7.0f), ImGui.GetColorU32(new Vector4(0.60f, 0.85f, 1.0f, 1.0f)), mText);
+            }
+            else
+            {
+                rightX -= 95.0f;
+                ImGui.SetCursorScreenPos(new Vector2(rightX, midY - 11.0f));
+                ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.20f, 0.60f, 0.95f, 0.85f));
+                if (ImGui.Button("Initiate##ribbonWks", new Vector2(90, 22)))
+                {
+                    Plugin.StellarMissions.InitiateMission(1663);
+                    cfg.IsRunning = true;
+                    cfg.Save();
+                }
+                ImGui.PopStyleColor();
+                if (ImGui.IsItemHovered())
+                {
+                    ImGui.SetTooltip("Initiate Emerald Springs Specimen Survey and start Auto Cosmic Grind");
+                }
+            }
+        }
     }
 
     private void DrawNavRail(ImDrawListPtr dl, Vector2 pos, Vector2 size, Configuration cfg)
@@ -319,6 +354,36 @@ public class MainWindow : Window
             dl.AddText(cur + new Vector2(10, 32), ImGui.GetColorU32(new Vector4(0.6f, 0.6f, 0.65f, 1f)), "Scanning cosmic field... (Stand by)");
         }
         ImGui.Dummy(targetCardSize);
+
+        ImGui.Spacing();
+
+        // Stellar Missions Card (Cosmic Exploration)
+        Vector2 missionCardSize = new(availW, 64.0f);
+        var mCur = ImGui.GetCursorScreenPos();
+        dl.AddRectFilled(mCur, mCur + missionCardSize, ImGui.GetColorU32(new Vector4(0.10f, 0.12f, 0.18f, 0.75f)), 6.0f);
+        dl.AddRect(mCur, mCur + missionCardSize, ImGui.GetColorU32(new Vector4(0.25f, 0.55f, 0.95f, 0.40f)), 6.0f);
+
+        dl.AddText(mCur + new Vector2(10, 6), ImGui.GetColorU32(new Vector4(0.40f, 0.70f, 1.0f, 1f)), "STELLAR MISSIONS (COSMIC EXPLORATION)");
+
+        string activeMission = Plugin.StellarMissions.ActiveMissionName;
+        uint score = Plugin.StellarMissions.ActiveMissionScore;
+        dl.AddText(mCur + new Vector2(10, 24), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 1f)), $"Mission: {activeMission}  |  Score: {score}");
+        dl.AddText(mCur + new Vector2(10, 42), ImGui.GetColorU32(new Vector4(0.6f, 0.75f, 0.9f, 1f)), "Auxesia Waters (Emerald Springs): (-685.5, 57.1, 448.2)  |  AutoHook: Ready");
+
+        // Initiate button inside mission card
+        if (Plugin.StellarMissions.ActiveMissionId == 0)
+        {
+            ImGui.SetCursorScreenPos(mCur + new Vector2(availW - 140.0f, 18.0f));
+            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.20f, 0.55f, 0.90f, 0.85f));
+            if (ImGui.Button("Initiate Mission##cardInit", new Vector2(130, 28)))
+            {
+                Plugin.StellarMissions.InitiateMission(1663);
+                cfg.IsRunning = true;
+                cfg.Save();
+            }
+            ImGui.PopStyleColor();
+        }
+        ImGui.Dummy(missionCardSize);
 
         ImGui.Spacing();
 
