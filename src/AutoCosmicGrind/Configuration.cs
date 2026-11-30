@@ -18,6 +18,9 @@ public class Configuration : IPluginConfiguration
     public bool AutoTurnInMission { get; set; } = true;
     public bool ReturnToBaseAfterTurnIn { get; set; } = true;
     public int MaxMissionsToRun { get; set; } = 0; // 0 = unlimited
+    public bool EnableTimeLimit { get; set; } = false; // Duration limit switch
+    public int ExecutionDurationMinutes { get; set; } = 60; // How long to run in minutes
+    public bool FinishCurrentMissionBeforeStop { get; set; } = true; // Complete current mission before terminating
     public int TargetScorePerMission { get; set; } = 1;
 
     // Mission Tier Priorities
@@ -44,7 +47,7 @@ public class Configuration : IPluginConfiguration
     public bool EnableAutoHookIntegration { get; set; } = true;
     public bool AutoFishMode { get; set; } = true;
     public string AutoHookCustomPreset { get; set; } = "Cosmic Exploration";
-    public bool OpenAutoHookUiOnStart { get; set; } = false;
+    public bool OpenAutoHookUiOnStart { get; set; } = true;
 
     // Cosmic Research & Relic Tool Progression
     public int SelectedResearchClass { get; set; } = 10; // Default: 10 (Fisher)

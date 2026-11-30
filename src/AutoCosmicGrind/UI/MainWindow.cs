@@ -696,11 +696,90 @@ public class MainWindow : Window
             dirty = true;
         }
 
+        ImGui.Spacing();
+        ImGui.TextColored(accent, "Stellar Mission Execution Duration & Session Limits");
+        ImGui.Separator();
+
+        // 1. Time Limit Control
+        bool enableTime = cfg.EnableTimeLimit;
+        if (ImGui.Checkbox("Limit Execution by Duration (Session Timer)", ref enableTime))
+        {
+            cfg.EnableTimeLimit = enableTime;
+            dirty = true;
+        }
+
+        if (cfg.EnableTimeLimit)
+        {
+            int durationMins = cfg.ExecutionDurationMinutes;
+            int hours = durationMins / 60;
+            int mins = durationMins % 60;
+            string durFmt = hours > 0 ? $"{hours}h {mins}m" : $"{mins}m";
+
+            if (ImGui.SliderInt("Session Duration", ref durationMins, 5, 480, durFmt))
+            {
+                cfg.ExecutionDurationMinutes = durationMins;
+                dirty = true;
+            }
+
+            ImGui.TextDisabled("Quick Presets:");
+            ImGui.SameLine();
+            if (ImGui.Button("15m##d15")) { cfg.ExecutionDurationMinutes = 15; dirty = true; }
+            ImGui.SameLine();
+            if (ImGui.Button("30m##d30")) { cfg.ExecutionDurationMinutes = 30; dirty = true; }
+            ImGui.SameLine();
+            if (ImGui.Button("45m##d45")) { cfg.ExecutionDurationMinutes = 45; dirty = true; }
+            ImGui.SameLine();
+            if (ImGui.Button("1h##d60")) { cfg.ExecutionDurationMinutes = 60; dirty = true; }
+            ImGui.SameLine();
+            if (ImGui.Button("2h##d120")) { cfg.ExecutionDurationMinutes = 120; dirty = true; }
+            ImGui.SameLine();
+            if (ImGui.Button("4h##d240")) { cfg.ExecutionDurationMinutes = 240; dirty = true; }
+
+            bool finishFirst = cfg.FinishCurrentMissionBeforeStop;
+            if (ImGui.Checkbox("Finish active mission before stopping when time limit expires", ref finishFirst))
+            {
+                cfg.FinishCurrentMissionBeforeStop = finishFirst;
+                dirty = true;
+            }
+        }
+
+        // 2. Mission Count Quota Control
         int maxMissions = cfg.MaxMissionsToRun;
-        if (ImGui.SliderInt("Mission Session Limit (0 = Infinite)", ref maxMissions, 0, 50))
+        string quotaFmt = maxMissions == 0 ? "Unlimited" : "%d missions";
+        if (ImGui.SliderInt("Mission Quota Limit", ref maxMissions, 0, 100, quotaFmt))
         {
             cfg.MaxMissionsToRun = maxMissions;
             dirty = true;
+        }
+        ImGui.TextDisabled("Quick Presets:");
+        ImGui.SameLine();
+        if (ImGui.Button("3##q3")) { cfg.MaxMissionsToRun = 3; dirty = true; }
+        ImGui.SameLine();
+        if (ImGui.Button("5##q5")) { cfg.MaxMissionsToRun = 5; dirty = true; }
+        ImGui.SameLine();
+        if (ImGui.Button("10##q10")) { cfg.MaxMissionsToRun = 10; dirty = true; }
+        ImGui.SameLine();
+        if (ImGui.Button("25##q25")) { cfg.MaxMissionsToRun = 25; dirty = true; }
+        ImGui.SameLine();
+        if (ImGui.Button("50##q50")) { cfg.MaxMissionsToRun = 50; dirty = true; }
+        ImGui.SameLine();
+        if (ImGui.Button("Unlimited##q0")) { cfg.MaxMissionsToRun = 0; dirty = true; }
+
+        if (cfg.IsRunning)
+        {
+            var elapsed = DateTime.UtcNow - Plugin.StateMachine.SessionStartTime;
+            string runInfo = $"Session Running: {elapsed:hh\\:mm\\:ss}";
+            if (cfg.EnableTimeLimit && cfg.ExecutionDurationMinutes > 0)
+            {
+                var remaining = TimeSpan.FromMinutes(cfg.ExecutionDurationMinutes) - elapsed;
+                if (remaining < TimeSpan.Zero) remaining = TimeSpan.Zero;
+                runInfo += $" (Time Remaining: {remaining:hh\\:mm\\:ss})";
+            }
+            if (cfg.MaxMissionsToRun > 0)
+            {
+                runInfo += $" | Missions: {Plugin.StateMachine.SessionMissionsCompleted}/{cfg.MaxMissionsToRun}";
+            }
+            ImGui.TextColored(new Vector4(0.35f, 0.85f, 0.50f, 1f), runInfo);
         }
 
         ImGui.Spacing();

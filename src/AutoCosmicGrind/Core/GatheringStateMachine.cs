@@ -46,6 +46,11 @@ public class GatheringStateMachine
     private bool stellarReturnAttempted = false;
     private DateTime stellarReturnTime = DateTime.MinValue;
     private DateTime lastStellarSprintAttemptTime = DateTime.MinValue;
+    private DateTime sessionStartTime = DateTime.UtcNow;
+    private int sessionMissionsBaseline = 0;
+
+    public DateTime SessionStartTime => sessionStartTime;
+    public int SessionMissionsCompleted => Math.Max(0, Plugin.Config.TotalMissionsCompleted - sessionMissionsBaseline);
 
     public IGameObject? CurrentTargetNode => currentTargetNode;
 
@@ -60,6 +65,36 @@ public class GatheringStateMachine
                 Plugin.AutoHook.StopFishing();
             }
             return;
+        }
+
+        // Initialize session timer if transitioning from Disabled
+        if (CurrentState == BotState.Disabled)
+        {
+            sessionStartTime = DateTime.UtcNow;
+            sessionMissionsBaseline = Plugin.Config.TotalMissionsCompleted;
+            TransitionTo(BotState.Scanning, "Starting cosmic survey loop...");
+            return;
+        }
+
+        // Execution Duration / Time Limit Check
+        if (Plugin.Config.EnableTimeLimit && Plugin.Config.ExecutionDurationMinutes > 0)
+        {
+            var elapsedMinutes = (DateTime.UtcNow - sessionStartTime).TotalMinutes;
+            if (elapsedMinutes >= Plugin.Config.ExecutionDurationMinutes)
+            {
+                var activeId = Plugin.StellarMissions.ActiveMissionId;
+                bool canStopNow = !Plugin.Config.FinishCurrentMissionBeforeStop || activeId == 0 || CurrentState == BotState.Scanning || CurrentState == BotState.Idle;
+                if (canStopNow)
+                {
+                    Plugin.Config.IsRunning = false;
+                    Plugin.Config.Save();
+                    Plugin.Vnavmesh.Stop();
+                    Plugin.AutoHook.StopFishing();
+                    TransitionTo(BotState.Disabled, $"Session time limit reached ({Plugin.Config.ExecutionDurationMinutes} min). Stopped.");
+                    Plugin.Chat.Print($"[Auto Cosmic Grind] Target execution duration reached ({Plugin.Config.ExecutionDurationMinutes} min). Automation stopped safely.");
+                    return;
+                }
+            }
         }
 
         var player = Plugin.Objects.LocalPlayer;
@@ -193,7 +228,7 @@ public class GatheringStateMachine
                     }
 
                     Plugin.StellarMissions.FacePosition(mission.FacePosition);
-                    Plugin.AutoHook.StartAutoHook(mission.Name, mission.AutoHookPreset);
+                    Plugin.AutoHook.StartAutoHook(mission.Id, mission.Name, mission.RequiredBaitId, mission.AutoHookPreset);
                     TransitionTo(BotState.Gathering, $"Fishing: {mission.Name}");
                     return;
                 }
@@ -535,7 +570,7 @@ public class GatheringStateMachine
                 {
                     var mission = StellarMissionHandler.GetMissionInfo(activeId);
                     Plugin.StellarMissions.FacePosition(mission.FacePosition);
-                    Plugin.AutoHook.StartAutoHook(mission.Name, mission.AutoHookPreset);
+                    Plugin.AutoHook.StartAutoHook(mission.Id, mission.Name, mission.RequiredBaitId, mission.AutoHookPreset);
                     TransitionTo(BotState.Gathering, $"Arrived at {mission.Name}. Cast line via AutoHook!");
                 }
                 else
@@ -728,7 +763,16 @@ public class GatheringStateMachine
         {
             if (Plugin.Config.EnableAutoHookIntegration)
             {
-                Plugin.AutoHook.StartAutoHook();
+                var curId = Plugin.StellarMissions.ActiveMissionId;
+                if (curId != 0)
+                {
+                    var m = StellarMissionHandler.GetMissionInfo(curId);
+                    Plugin.AutoHook.StartAutoHook(curId, m.Name, m.RequiredBaitId, m.AutoHookPreset);
+                }
+                else
+                {
+                    Plugin.AutoHook.StartAutoHook(0);
+                }
             }
         }
 
@@ -801,7 +845,7 @@ public class GatheringStateMachine
                     {
                         lastAutoHookTriggerTime = DateTime.UtcNow;
                         var mission = StellarMissionHandler.GetMissionInfo(activeId);
-                        Plugin.AutoHook.StartAutoHook(mission.Name, mission.AutoHookPreset);
+                        Plugin.AutoHook.StartAutoHook(mission.Id, mission.Name, mission.RequiredBaitId, mission.AutoHookPreset);
                     }
                 }
                 return;
@@ -960,14 +1004,28 @@ public class GatheringStateMachine
         // Reset report flag
         hasReportedCurrentMission = false;
 
-        // Quota check
-        if (Plugin.Config.MaxMissionsToRun > 0 && Plugin.Config.TotalMissionsCompleted >= Plugin.Config.MaxMissionsToRun)
+        // Quota check (Missions count limit for current session)
+        if (Plugin.Config.MaxMissionsToRun > 0 && SessionMissionsCompleted >= Plugin.Config.MaxMissionsToRun)
         {
-            TransitionTo(BotState.Disabled, $"Target mission quota reached ({Plugin.Config.TotalMissionsCompleted}).");
+            TransitionTo(BotState.Disabled, $"Target mission quota reached ({SessionMissionsCompleted}/{Plugin.Config.MaxMissionsToRun}).");
             Plugin.Config.IsRunning = false;
             Plugin.Config.Save();
-            Plugin.Chat.Print("[Auto Cosmic Grind] Target mission quota reached. Stopping automation loop.");
+            Plugin.Chat.Print($"[Auto Cosmic Grind] Target mission quota reached ({SessionMissionsCompleted} missions). Stopping automation loop.");
             return;
+        }
+
+        // Time limit check after turning in
+        if (Plugin.Config.EnableTimeLimit && Plugin.Config.ExecutionDurationMinutes > 0)
+        {
+            var elapsedMinutes = (DateTime.UtcNow - sessionStartTime).TotalMinutes;
+            if (elapsedMinutes >= Plugin.Config.ExecutionDurationMinutes)
+            {
+                TransitionTo(BotState.Disabled, $"Session execution duration reached ({Plugin.Config.ExecutionDurationMinutes} min). Stopped.");
+                Plugin.Config.IsRunning = false;
+                Plugin.Config.Save();
+                Plugin.Chat.Print($"[Auto Cosmic Grind] Target execution duration reached ({Plugin.Config.ExecutionDurationMinutes} min). Automation stopped safely.");
+                return;
+            }
         }
 
         TransitionTo(BotState.PostGatherDelay, "Mission turned in. Preparing next mission...");
