@@ -177,6 +177,12 @@ public class StellarMissionHandler
         }
     }
 
+    public int MissionCatchesThisRun { get; set; } = 0;
+    public int RequiredCatchesForMission { get; set; } = 1;
+    public uint StartingScoreThisRun { get; set; } = 0;
+    public ushort LastTrackedMissionId { get; set; } = 0;
+    public DateTime MissionStartTime { get; set; } = DateTime.MinValue;
+
     public unsafe uint ActiveMissionScore
     {
         get
@@ -193,19 +199,33 @@ public class StellarMissionHandler
         {
             var mgr = WKSManager.Instance();
             if (mgr == null) return false;
-            if (mgr->State.CurrentMission.MissionUnitRowId == 0) return false;
+            var curId = mgr->State.CurrentMission.MissionUnitRowId;
+            if (curId == 0) return false;
 
-            // 1. Score achieved meeting or exceeding target
-            if (mgr->State.CurrentMission.ScoreUInt >= (uint)Math.Max(1, Plugin.Config.TargetScorePerMission))
+            // Track mission ID changes
+            if (curId != LastTrackedMissionId)
+            {
+                LastTrackedMissionId = curId;
+                MissionCatchesThisRun = 0;
+                StartingScoreThisRun = mgr->State.CurrentMission.ScoreUInt;
+                MissionStartTime = DateTime.UtcNow;
+                LogManager.Mission($"Mission active: #{curId} ({ActiveMissionName}). Baseline score: {StartingScoreThisRun}");
+            }
+
+            // Require minimum 2 seconds after acceptance to prevent race conditions
+            if ((DateTime.UtcNow - MissionStartTime).TotalSeconds < 2.0)
+                return false;
+
+            // 1. Catches/gathered items in this run reached requirement
+            if (MissionCatchesThisRun >= RequiredCatchesForMission)
                 return true;
 
-            // 2. Rank reached Bronze (1), Silver (2), or Gold (3)
-            var rank = (int)mgr->State.CurrentMission.Rank;
-            if (rank >= 1 && rank <= 3)
+            // 2. Score achieved during this run (e.g. for collectables)
+            uint curScore = mgr->State.CurrentMission.ScoreUInt;
+            if (Plugin.Config.TargetScorePerMission > 1 && curScore >= (uint)Plugin.Config.TargetScorePerMission)
                 return true;
 
-            // 3. Collected required specimens in THIS mission run
-            if (mgr->State.CurrentMission.CollectedIndividual > 0)
+            if (curScore > StartingScoreThisRun && curScore > 0)
                 return true;
 
             return false;
