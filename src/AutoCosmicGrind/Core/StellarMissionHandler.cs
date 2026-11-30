@@ -336,6 +336,91 @@ public class StellarMissionHandler
         }
     }
 
+    public static Dalamud.Game.ClientState.Objects.Types.IGameObject? FindDebriefingNpc()
+    {
+        // 1. Researchingway
+        foreach (var obj in Plugin.Objects)
+        {
+            if (obj == null) continue;
+            if (obj.ObjectKind != Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc) continue;
+            var name = obj.Name.TextValue;
+            if (name.Contains("Researchingway", StringComparison.OrdinalIgnoreCase))
+                return obj;
+        }
+
+        // 2. Phasingway / Alerot fallback
+        foreach (var obj in Plugin.Objects)
+        {
+            if (obj == null) continue;
+            if (obj.ObjectKind != Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc) continue;
+            var name = obj.Name.TextValue;
+            if (name.Contains("Phasingway", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains("Alerot", StringComparison.OrdinalIgnoreCase))
+                return obj;
+        }
+
+        return null;
+    }
+
+    private static DateTime lastDialogueActionTime = DateTime.MinValue;
+
+    public static unsafe bool ProcessDebriefingDialogue()
+    {
+        var now = DateTime.UtcNow;
+        if ((now - lastDialogueActionTime).TotalMilliseconds < 500)
+            return false;
+
+        // 1. Talk addon
+        var talkPtr = Plugin.GameGui.GetAddonByName("Talk");
+        if (talkPtr.Address != nint.Zero)
+        {
+            var talk = (AtkUnitBase*)talkPtr.Address;
+            if (talk != null && talk->IsVisible && talk->IsReady)
+            {
+                lastDialogueActionTime = now;
+                ClickAddon(talk, 0);
+                return true;
+            }
+        }
+
+        // 2. SelectString addon (Options list)
+        var selPtr = Plugin.GameGui.GetAddonByName("SelectString");
+        if (selPtr.Address != nint.Zero)
+        {
+            var sel = (AtkUnitBase*)selPtr.Address;
+            if (sel != null && sel->IsVisible && sel->IsReady)
+            {
+                lastDialogueActionTime = now;
+                ClickAddon(sel, 0);
+                return true;
+            }
+        }
+
+        // 3. SelectYesno addon
+        var yesnoPtr = Plugin.GameGui.GetAddonByName("SelectYesno");
+        if (yesnoPtr.Address != nint.Zero)
+        {
+            var yesno = (AtkUnitBase*)yesnoPtr.Address;
+            if (yesno != null && yesno->IsVisible && yesno->IsReady)
+            {
+                lastDialogueActionTime = now;
+                ClickAddon(yesno, 0);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static unsafe void ClickAddon(AtkUnitBase* addon, int index)
+    {
+        if (addon == null) return;
+        var values = stackalloc AtkValue[1];
+        values[0].Type = FFXIVClientStructs.FFXIV.Component.GUI.AtkValueType.Int;
+        values[0].Int = index;
+        addon->FireCallback(1, values, true);
+    }
+
     public unsafe string ActiveMissionName
     {
         get

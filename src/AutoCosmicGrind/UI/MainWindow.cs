@@ -464,7 +464,7 @@ public class MainWindow : Window
         ImGui.Spacing();
 
         // 3. COSMIC RESEARCH & RELIC PROGRESSION (Main Panel)
-        DrawCosmicResearchCard(cfg, availW);
+        DrawCosmicResearchCard(cfg, sm, availW);
         ImGui.Spacing();
 
         // 4. ACTIVE TARGET & STELLAR MISSION TELEMETRY
@@ -481,7 +481,7 @@ public class MainWindow : Window
         }
     }
 
-    private void DrawCosmicResearchCard(Configuration cfg, float availW)
+    private void DrawCosmicResearchCard(Configuration cfg, GatheringStateMachine sm, float availW)
     {
         var dl = ImGui.GetWindowDrawList();
         var cur = ImGui.GetCursorScreenPos();
@@ -577,28 +577,52 @@ public class MainWindow : Window
             ImGui.PopStyleColor();
         }
 
-        // 3. Recommended Stellar Mission Banner inside card
-        var rec = CosmicResearchTracker.GetRecommendedMission(progress);
-        if (rec != null)
+        // 3. Debriefing or Recommended Stellar Mission Banner inside card
+        if (progress.IsCompleted)
         {
             ImGui.Spacing();
             ImGui.SetCursorScreenPos(rCur + new Vector2(10, cardH - 34.0f));
 
-            string recLabel = $"✦ Recommended Mission: {rec.MissionName} ({rec.Tier}) — {rec.Description}";
-            ImGui.TextColored(new Vector4(0.40f, 0.80f, 1.0f, 1f), recLabel);
-            ImGui.SameLine(availW - 170.0f);
+            ImGui.TextColored(new Vector4(1.0f, 0.85f, 0.30f, 1f), "🏆 ALL DATASETS CAPPED! Ready to report to headquarters for debriefing.");
+            ImGui.SameLine(Math.Max(300.0f, availW - 240.0f));
 
-            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.20f, 0.60f, 0.95f, 0.85f));
-            if (ImGui.Button("Initiate Best Mission##recBtn", new Vector2(158, 24)))
+            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.85f, 0.50f, 0.15f, 0.95f));
+            if (ImGui.Button("✨ Turn In Research (Debrief)##debriefBtn", new Vector2(230, 24)))
             {
-                Plugin.StellarMissions.InitiateMission(rec.MissionId);
+                sm.TriggerDebriefing();
                 cfg.IsRunning = true;
                 cfg.Save();
             }
             ImGui.PopStyleColor();
             if (ImGui.IsItemHovered())
             {
-                ImGui.SetTooltip($"Initiate {rec.MissionName} and start the autonomous gathering/fishing loop.");
+                ImGui.SetTooltip("Automatically interacts with Researchingway at headquarters, advances dialogue, and turns in research to advance your relic tool.");
+            }
+        }
+        else
+        {
+            var rec = CosmicResearchTracker.GetRecommendedMission(progress);
+            if (rec != null)
+            {
+                ImGui.Spacing();
+                ImGui.SetCursorScreenPos(rCur + new Vector2(10, cardH - 34.0f));
+
+                string recLabel = $"✦ Recommended Mission: {rec.MissionName} ({rec.Tier}) — {rec.Description}";
+                ImGui.TextColored(new Vector4(0.40f, 0.80f, 1.0f, 1f), recLabel);
+                ImGui.SameLine(availW - 170.0f);
+
+                ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.20f, 0.60f, 0.95f, 0.85f));
+                if (ImGui.Button("Initiate Best Mission##recBtn", new Vector2(158, 24)))
+                {
+                    Plugin.StellarMissions.InitiateMission(rec.MissionId);
+                    cfg.IsRunning = true;
+                    cfg.Save();
+                }
+                ImGui.PopStyleColor();
+                if (ImGui.IsItemHovered())
+                {
+                    ImGui.SetTooltip($"Initiate {rec.MissionName} and start the autonomous gathering/fishing loop.");
+                }
             }
         }
 
@@ -914,7 +938,7 @@ public class MainWindow : Window
             BotState.Scanning or BotState.Idle => 0,
             BotState.Mounting or BotState.Navigating => 1,
             BotState.Interacting or BotState.Gathering => 2,
-            BotState.TurningIn or BotState.ReturningToBase => 3,
+            BotState.TurningIn or BotState.ReturningToBase or BotState.DebriefingResearch => 3,
             BotState.PostGatherDelay => 4,
             _ => -1
         };

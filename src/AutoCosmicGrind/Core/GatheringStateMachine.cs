@@ -1,3 +1,4 @@
+using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
@@ -17,6 +18,7 @@ public enum BotState
     Gathering,
     TurningIn,
     ReturningToBase,
+    DebriefingResearch,
     PostGatherDelay
 }
 
@@ -46,6 +48,7 @@ public class GatheringStateMachine
     private bool stellarReturnAttempted = false;
     private DateTime stellarReturnTime = DateTime.MinValue;
     private DateTime lastStellarSprintAttemptTime = DateTime.MinValue;
+    private DateTime lastDebriefActionTime = DateTime.MinValue;
     private DateTime sessionStartTime = DateTime.UtcNow;
     private int sessionMissionsBaseline = 0;
 
@@ -170,6 +173,10 @@ public class GatheringStateMachine
                 ProcessReturningToBase(player.Position);
                 break;
 
+            case BotState.DebriefingResearch:
+                ProcessDebriefingResearch(player);
+                break;
+
             case BotState.PostGatherDelay:
                 if ((DateTime.UtcNow - stateEnteredTime).TotalMilliseconds > 1200)
                 {
@@ -257,12 +264,7 @@ public class GatheringStateMachine
             var researchProg = CosmicResearchTracker.GetProgress(classIdx);
             if (researchProg.IsCompleted)
             {
-                if (distToBase > 12.0f)
-                {
-                    StartNavigation(baseSpot, isFishing: false, "Researchingway (Research Capped)");
-                    return;
-                }
-                StatusMessage = "Cosmic Research capped! Submit research with Researchingway at base.";
+                TransitionTo(BotState.DebriefingResearch, "Cosmic Research capped! Proceeding to headquarters for debriefing...");
                 return;
             }
 
@@ -989,24 +991,9 @@ public class GatheringStateMachine
         var researchProgress = CosmicResearchTracker.GetProgress(classIndex);
         if (researchProgress.IsCompleted)
         {
-            Plugin.Chat.Print("[Auto Cosmic Grind] Cosmic Research analytical datasets capped! Returning to Base Hub to submit research with Researchingway...");
-            LogManager.Mission("Cosmic Research analytical datasets capped! Returning to Base Hub to submit research with Researchingway.");
-
-            float distToBase = player != null ? Vector3.Distance(player.Position, StellarMissionHandler.AuxesiaBaseSpot) : 0;
-            if (Plugin.Config.UseStellarReturn && distToBase > 25.0f && !stellarReturnAttempted)
-            {
-                if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
-                    Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
-                {
-                    Dismount();
-                }
-                stellarReturnAttempted = true;
-                stellarReturnTime = now;
-                TryUseStellarReturn();
-                return;
-            }
-
-            StartNavigation(StellarMissionHandler.AuxesiaBaseSpot, isFishing: false, "Researchingway (Research Capped)");
+            Plugin.Chat.Print("[Auto Cosmic Grind] Cosmic Research analytical datasets capped! Proceeding to headquarters for debriefing...");
+            LogManager.Mission("Cosmic Research analytical datasets capped! Heading to headquarters for debriefing with Researchingway.");
+            TransitionTo(BotState.DebriefingResearch, "Cosmic Research capped! Proceeding to headquarters for debriefing...");
             return;
         }
 
@@ -1058,6 +1045,104 @@ public class GatheringStateMachine
         }
 
         StatusMessage = $"Returning to Base Counter: {dist:F1}m remaining";
+    }
+
+    private unsafe void ProcessDebriefingResearch(IPlayerCharacter player)
+    {
+        var now = DateTime.UtcNow;
+
+        // 1. Advance dialogue if Talk, SelectString, or SelectYesno are open
+        if (StellarMissionHandler.ProcessDebriefingDialogue())
+        {
+            StatusMessage = "Debriefing with headquarters: advancing dialogue...";
+            lastDebriefActionTime = now;
+            return;
+        }
+
+        // 2. Check if research is still completed
+        int classIdx = CosmicResearchTracker.GetClassIndexForJobId(player.ClassJob.RowId);
+        var researchProg = CosmicResearchTracker.GetProgress(classIdx);
+        if (!researchProg.IsCompleted)
+        {
+            Plugin.Chat.Print("[Auto Cosmic Grind] 🎉 Research debriefing complete! Cosmic Relic tool leveled up!");
+            LogManager.Mission("Research debriefing complete! Advanced to next research tier.");
+            TransitionTo(BotState.PostGatherDelay, "Debriefing complete! Preparing next analytical task...");
+            return;
+        }
+
+        // 3. Find debriefing NPC (Researchingway)
+        var npc = StellarMissionHandler.FindDebriefingNpc();
+        var baseSpot = npc != null ? npc.Position : StellarMissionHandler.AuxesiaBaseSpot;
+        float dist = Vector3.Distance(player.Position, baseSpot);
+
+        // 4. If far (> 3.5m), navigate to NPC
+        if (dist > 3.5f)
+        {
+            // Fast travel via Stellar Return if far (> 25m)
+            if (Plugin.Config.UseStellarReturn && dist > 25.0f && !stellarReturnAttempted)
+            {
+                if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
+                    Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
+                {
+                    Dismount();
+                    StatusMessage = "Dismounting to use Stellar Return...";
+                    return;
+                }
+
+                StatusMessage = "Using Stellar Return (Duty Action 1) to return to headquarters...";
+                LogManager.Mission("Using Stellar Return (Duty Action 1) to return to headquarters...");
+                stellarReturnAttempted = true;
+                stellarReturnTime = now;
+                TryUseStellarReturn();
+                return;
+            }
+
+            if (stellarReturnAttempted && (now - stellarReturnTime).TotalSeconds < 4.0)
+            {
+                StatusMessage = "Waiting for Stellar Return teleport...";
+                return;
+            }
+
+            StartNavigation(baseSpot, isFishing: false, npc != null ? npc.Name.TextValue : "Headquarters (Researchingway)");
+            return;
+        }
+
+        // 5. Arrived within 3.5m of NPC: stop navigation & ensure dismounted on foot
+        Plugin.Vnavmesh.Stop();
+        stellarReturnAttempted = false;
+
+        if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
+            Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
+        {
+            Dismount();
+            StatusMessage = "Dismounting before debriefing...";
+            return;
+        }
+
+        // 6. Target and interact with NPC
+        if (npc != null && (now - lastDebriefActionTime).TotalMilliseconds > 1200)
+        {
+            lastDebriefActionTime = now;
+            Plugin.Targets.Target = npc;
+            Plugin.StellarMissions.FacePosition(npc.Position);
+
+            var targetSystem = TargetSystem.Instance();
+            if (targetSystem != null)
+            {
+                StatusMessage = $"Interacting with {npc.Name.TextValue} for research debriefing...";
+                LogManager.Mission($"Interacting with {npc.Name.TextValue} to turn in capped research...");
+                targetSystem->InteractWithObject((GameObject*)npc.Address, false);
+            }
+        }
+        else
+        {
+            StatusMessage = "Waiting for debriefing dialogue to open...";
+        }
+    }
+
+    public void TriggerDebriefing()
+    {
+        TransitionTo(BotState.DebriefingResearch, "Manually initiated research debriefing with Researchingway...");
     }
 
     private void TransitionTo(BotState newState, string message)
