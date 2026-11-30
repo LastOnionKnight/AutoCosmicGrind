@@ -129,6 +129,15 @@ public class StellarMissionHandler
         return (PondMechanism, FaceMechanism);
     }
 
+    public static Vector3 ResolveClusterFromMarker(int markerX, int markerY)
+    {
+        float worldX = markerX - 1024.0f;
+        float worldZ = markerY - 1024.0f;
+        // Planet Auxesia surface elevation: 186m for upper spires/terraces, 57m for lower valley
+        float worldY = (worldX > 300 && worldZ > 500) ? 186.6f : 57.1f;
+        return new Vector3(worldX, worldY, worldZ);
+    }
+
     public static MissionInfo GetMissionInfo(ushort missionId)
     {
         if (KnownMissions.TryGetValue(missionId, out var info))
@@ -158,13 +167,36 @@ public class StellarMissionHandler
             if (sheet != null && sheet.TryGetRow(missionId, out var row))
             {
                 name = row.Name.ExtractText().Replace("\uE0BE", "").Trim();
+                byte job = 18;
+                foreach (var cat in row.ClassJobCategory)
+                {
+                    if (cat.IsValid)
+                    {
+                        var catName = cat.Value.Name.ExtractText();
+                        if (catName.Contains("MIN")) job = 16;
+                        else if (catName.Contains("BTN")) job = 17;
+                        else if (catName.Contains("FSH")) job = 18;
+                    }
+                }
+
                 foreach (var todo in row.MissionToDo)
                 {
                     if (todo.IsValid && todo.Value.MapMarker.IsValid)
                     {
                         var marker = todo.Value.MapMarker.Value;
-                        var pond = ResolvePondFromMarker(marker.X, marker.Y);
-                        return new MissionInfo(missionId, name, 18, 100, pond.Spot, pond.Face, 48083, string.Empty);
+                        if (marker.X != 0 || marker.Y != 0)
+                        {
+                            if (job == 18)
+                            {
+                                var pond = ResolvePondFromMarker(marker.X, marker.Y);
+                                return new MissionInfo(missionId, name, 18, 100, pond.Spot, pond.Face, 48083, string.Empty);
+                            }
+                            else
+                            {
+                                var cluster = ResolveClusterFromMarker(marker.X, marker.Y);
+                                return new MissionInfo(missionId, name, job, 100, cluster, Vector3.Zero, 0, string.Empty);
+                            }
+                        }
                     }
                 }
             }

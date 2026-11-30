@@ -254,6 +254,20 @@ public class GatheringStateMachine
                     StartNavigation(targetNode.Position, isFishing: false, targetNode.Name.TextValue);
                     return;
                 }
+                else
+                {
+                    // No node visible in immediate render radius: path to the mission's target cluster!
+                    var mission = StellarMissionHandler.GetMissionInfo(activeId);
+                    if (mission.FishingSpot != Vector3.Zero)
+                    {
+                        float distToCluster = Vector3.Distance(playerPos, mission.FishingSpot);
+                        if (distToCluster > 15.0f)
+                        {
+                            StartNavigation(mission.FishingSpot, isFishing: false, $"{mission.Name} (Node Cluster)");
+                            return;
+                        }
+                    }
+                }
             }
             else // Crafters (CRP 8, BSM 9, ARM 10, GSM 11, LTW 12, WVR 13, ALC 14, CUL 15)
             {
@@ -671,6 +685,19 @@ public class GatheringStateMachine
         // 2. Base Counter / Coordinate Destination Navigation
         if (currentTargetNode == null)
         {
+            // Early node detection for Miner/Botanist: if a node comes into range on the way to a cluster, divert to it!
+            if (player.ClassJob.RowId == 16 || player.ClassJob.RowId == 17)
+            {
+                var earlyNode = Tracker.GetNextNode(playerPos, Plugin.Config.NodeSearchRadius, Plugin.Config.TargetItemFilter);
+                if (earlyNode != null)
+                {
+                    Plugin.Vnavmesh.Stop();
+                    currentTargetNode = earlyNode;
+                    StartNavigation(earlyNode.Position, isFishing: false, earlyNode.Name.TextValue);
+                    return;
+                }
+            }
+
             float dist = Vector3.Distance(playerPos, currentDestination);
             if (dist <= 6.5f)
             {
