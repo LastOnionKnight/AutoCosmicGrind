@@ -1,3 +1,5 @@
+using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using Dalamud.Bindings.ImGui;
 using System;
@@ -41,10 +43,10 @@ public class MainWindow : Window
             Flags &= ~ImGuiWindowFlags.AlwaysAutoResize;
             SizeConstraints = new WindowSizeConstraints
             {
-                MinimumSize = new Vector2(720, 480),
-                MaximumSize = new Vector2(1000, 650)
+                MinimumSize = new Vector2(740, 520),
+                MaximumSize = new Vector2(1100, 750)
             };
-            ImGui.SetNextWindowSize(new Vector2(780, 500), ImGuiCond.Appearing);
+            ImGui.SetNextWindowSize(new Vector2(800, 560), ImGuiCond.Appearing);
         }
 
         WindowChrome.Push(look);
@@ -79,33 +81,38 @@ public class MainWindow : Window
         // 1. Draw Header Ribbon (44px)
         DrawHeaderRibbon(dl, winPos, winSize.X, 44.0f, cfg, sm);
 
-        // 2. If Expanded, Draw Navigation Rail + Page Content + Bottom Action Dock
-        if (!cfg.IsCompact)
-        {
-            float contentTop = winPos.Y + 46.0f;
-            float dockHeight = 48.0f;
-            float contentHeight = winSize.Y - 46.0f - dockHeight;
+        // If collapsed/compact, end here
+        if (cfg.IsCompact) return;
 
-            // Nav Rail on Left (52px wide)
-            float railWidth = 52.0f;
-            DrawNavRail(dl, new Vector2(winPos.X, contentTop), new Vector2(railWidth, contentHeight), cfg);
+        // 2. Draw NavRail (Left: 52px)
+        float railWidth = 52.0f;
+        float headerHeight = 44.0f;
+        float dockHeight = 44.0f;
+        float bodyHeight = winSize.Y - headerHeight - dockHeight;
 
-            // Page Content Area
-            float pageX = winPos.X + railWidth + 12.0f;
-            float pageWidth = winSize.X - railWidth - 24.0f;
-            DrawPageContent(new Vector2(pageX, contentTop + 4.0f), new Vector2(pageWidth, contentHeight - 8.0f), cfg, sm);
+        Vector2 railPos = new(winPos.X, winPos.Y + headerHeight);
+        Vector2 railSize = new(railWidth, bodyHeight);
+        DrawNavRail(dl, railPos, railSize, cfg);
 
-            // Bottom Action Dock (matches Auto FATE Grind dock)
-            DrawActionDock(dl, new Vector2(winPos.X, winPos.Y + winSize.Y - dockHeight), new Vector2(winSize.X, dockHeight), cfg, sm);
-        }
+        // 3. Draw Main Page Content Area
+        Vector2 contentPos = new(winPos.X + railWidth + 12.0f, winPos.Y + headerHeight + 8.0f);
+        Vector2 contentSize = new(winSize.X - railWidth - 24.0f, bodyHeight - 16.0f);
+        DrawPageContent(contentPos, contentSize, cfg, sm);
+
+        // 4. Draw Action Dock (Bottom: 44px)
+        Vector2 dockPos = new(winPos.X, winPos.Y + winSize.Y - dockHeight);
+        Vector2 dockSize = new(winSize.X, dockHeight);
+        DrawActionDock(dl, dockPos, dockSize, cfg, sm);
     }
 
     private void DrawGlassShell(ImDrawListPtr dl, Vector2 pos, Vector2 size, Glasswork.Look look)
     {
-        uint bgCol = ImGui.GetColorU32(new Vector4(0.08f, 0.08f, 0.11f, 0.95f));
-        uint borderCol = ImGui.GetColorU32(new Vector4(0.32f, 0.32f, 0.38f, 0.40f));
-        dl.AddRectFilled(pos, pos + size, bgCol, 8.0f);
-        dl.AddRect(pos, pos + size, borderCol, 8.0f, ImDrawFlags.None, 1.0f);
+        uint bg = ImGui.GetColorU32(new Vector4(0.08f, 0.08f, 0.11f, 0.94f));
+        uint border = ImGui.GetColorU32(new Vector4(0.24f, 0.24f, 0.30f, 0.45f));
+        float radius = 8.0f;
+
+        dl.AddRectFilled(pos, pos + size, bg, radius);
+        dl.AddRect(pos, pos + size, border, radius, ImDrawFlags.None, 1.0f);
     }
 
     private void DrawHeaderRibbon(ImDrawListPtr dl, Vector2 pos, float width, float height, Configuration cfg, GatheringStateMachine sm)
@@ -260,20 +267,40 @@ public class MainWindow : Window
     {
         dl.AddLine(new Vector2(pos.X + size.X, pos.Y), new Vector2(pos.X + size.X, pos.Y + size.Y), ImGui.GetColorU32(new Vector4(0.22f, 0.22f, 0.28f, 0.45f)));
 
-        float btnSize = 36.0f;
+        float btnSize = 38.0f;
         float curY = pos.Y + 8.0f;
 
-        string[] tabLabels = { "⛏", "✦", "⚙", "🔌", "📜", "ℹ" };
-        string[] tabTooltips = { "Gathering Dashboard", "Stellar Missions & Turn-In", "Settings & GP Optimization", "Assistant Plugins & Ecosystem", "Session Activity Log", "About & Controls" };
+        FontAwesomeIcon[] tabIcons = {
+            FontAwesomeIcon.Play,        // Grind Loop & Cosmic Research
+            FontAwesomeIcon.Tasks,       // Stellar Missions Board
+            FontAwesomeIcon.SlidersH,    // Settings & Automation
+            FontAwesomeIcon.Plug,        // Assistant Plugins
+            FontAwesomeIcon.History,     // Session Log
+            FontAwesomeIcon.InfoCircle   // About & Help
+        };
 
-        for (int i = 0; i < tabLabels.Length; i++)
+        string[] tabTooltips = {
+            "Dashboard & Cosmic Research",
+            "Stellar Missions & Board",
+            "Settings & GP Optimization",
+            "Assistant Plugins & Ecosystem",
+            "Session Activity Log",
+            "About & Documentation"
+        };
+
+        for (int i = 0; i < tabIcons.Length; i++)
         {
             bool isSelected = cfg.SelectedPage == i;
-            Vector4 btnCol = isSelected ? new Vector4(0.84f, 0.48f, 0.24f, 0.45f) : new Vector4(0.14f, 0.14f, 0.18f, 0.3f);
+            Vector4 btnCol = isSelected ? new Vector4(0.84f, 0.48f, 0.24f, 0.50f) : new Vector4(0.14f, 0.14f, 0.18f, 0.35f);
             ImGui.PushStyleColor(ImGuiCol.Button, btnCol);
+            ImGui.SetCursorScreenPos(new Vector2(pos.X + 7.0f, curY));
 
-            ImGui.SetCursorScreenPos(new Vector2(pos.X + 8.0f, curY));
-            if (ImGui.Button($"{tabLabels[i]}##NavTab_{i}", new Vector2(btnSize, btnSize)))
+            bool clicked = false;
+            using (ImRaii.PushFont(UiBuilder.IconFont))
+            {
+                clicked = ImGui.Button($"{tabIcons[i].ToIconString()}##NavTab_{i}", new Vector2(btnSize, btnSize));
+            }
+            if (clicked)
             {
                 cfg.SelectedPage = i;
                 cfg.Save();
@@ -322,13 +349,25 @@ public class MainWindow : Window
     {
         var accent = cfg.AccentColor;
         float availW = ImGui.GetContentRegionAvail().X;
+        var player = Plugin.Objects.LocalPlayer;
 
-        // Tribal Lifecycle Status Strip (Accept -> Fly -> Gather -> Turn In -> Next)
+        // Auto-match selected research class to player's current job if enabled
+        if (cfg.AutoMatchCurrentJob && player != null)
+        {
+            int matchIdx = CosmicResearchTracker.GetClassIndexForJobId(player.ClassJob.RowId);
+            if (cfg.SelectedResearchClass != matchIdx)
+            {
+                cfg.SelectedResearchClass = matchIdx;
+                cfg.Save();
+            }
+        }
+
+        // 1. Tribal Lifecycle Status Strip (Accept -> Fly -> Gather -> Turn In -> Next)
         DrawTribalLifecycleStrip(sm.CurrentState, availW);
         ImGui.Spacing();
 
-        var cardSize = new Vector2((availW - 16.0f) / 3.0f, 58.0f);
-
+        // 2. Telemetry Tiles
+        var cardSize = new Vector2((availW - 16.0f) / 3.0f, 54.0f);
         MetricTile.Draw("Nodes Farmed", cfg.TotalNodesGathered.ToString(), "Session Total", cardSize, accent);
         ImGui.SameLine();
         MetricTile.Draw("Items Extracted", cfg.TotalItemsGathered.ToString(), "Extraction Count", cardSize, accent);
@@ -340,62 +379,15 @@ public class MainWindow : Window
 
         ImGui.Spacing();
 
-        // Active Target Node Card
-        var player = Plugin.Objects.LocalPlayer;
-        Vector2 targetCardSize = new(availW, 68.0f);
-        var cur = ImGui.GetCursorScreenPos();
-        var dl = ImGui.GetWindowDrawList();
-
-        dl.AddRectFilled(cur, cur + targetCardSize, ImGui.GetColorU32(new Vector4(0.12f, 0.12f, 0.16f, 0.70f)), 6.0f);
-        dl.AddRect(cur, cur + targetCardSize, ImGui.GetColorU32(new Vector4(accent.X, accent.Y, accent.Z, 0.35f)), 6.0f);
-
-        dl.AddText(cur + new Vector2(10, 8), ImGui.GetColorU32(new Vector4(0.6f, 0.6f, 0.65f, 1f)), "ACTIVE COSMIC NODE TARGET");
-
-        if (sm.CurrentTargetNode != null)
-        {
-            float dist = player != null ? Vector3.Distance(player.Position, sm.CurrentTargetNode.Position) : 0f;
-            dl.AddText(cur + new Vector2(10, 26), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 1f)), sm.CurrentTargetNode.Name.TextValue);
-            dl.AddText(cur + new Vector2(10, 46), ImGui.GetColorU32(accent), $"Distance: {dist:F1}m  |  Pos: ({sm.CurrentTargetNode.Position.X:F0}, {sm.CurrentTargetNode.Position.Y:F0}, {sm.CurrentTargetNode.Position.Z:F0})");
-        }
-        else
-        {
-            dl.AddText(cur + new Vector2(10, 32), ImGui.GetColorU32(new Vector4(0.6f, 0.6f, 0.65f, 1f)), "Scanning cosmic field... (Stand by)");
-        }
-        ImGui.Dummy(targetCardSize);
-
+        // 3. COSMIC RESEARCH & RELIC PROGRESSION (Main Panel)
+        DrawCosmicResearchCard(cfg, availW);
         ImGui.Spacing();
 
-        // Stellar Missions Card (Cosmic Exploration)
-        Vector2 missionCardSize = new(availW, 64.0f);
-        var mCur = ImGui.GetCursorScreenPos();
-        dl.AddRectFilled(mCur, mCur + missionCardSize, ImGui.GetColorU32(new Vector4(0.10f, 0.12f, 0.18f, 0.75f)), 6.0f);
-        dl.AddRect(mCur, mCur + missionCardSize, ImGui.GetColorU32(new Vector4(0.25f, 0.55f, 0.95f, 0.40f)), 6.0f);
-
-        dl.AddText(mCur + new Vector2(10, 6), ImGui.GetColorU32(new Vector4(0.40f, 0.70f, 1.0f, 1f)), "STELLAR MISSIONS (COSMIC EXPLORATION)");
-
-        string activeMission = Plugin.StellarMissions.ActiveMissionName;
-        uint score = Plugin.StellarMissions.ActiveMissionScore;
-        dl.AddText(mCur + new Vector2(10, 24), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 1f)), $"Mission: {activeMission}  |  Score: {score}");
-        dl.AddText(mCur + new Vector2(10, 42), ImGui.GetColorU32(new Vector4(0.6f, 0.75f, 0.9f, 1f)), "Auxesia Waters (Emerald Springs): (-685.5, 57.1, 448.2)  |  AutoHook: Ready");
-
-        // Initiate button inside mission card
-        if (Plugin.StellarMissions.ActiveMissionId == 0)
-        {
-            ImGui.SetCursorScreenPos(mCur + new Vector2(availW - 140.0f, 18.0f));
-            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.20f, 0.55f, 0.90f, 0.85f));
-            if (ImGui.Button("Initiate Mission##cardInit", new Vector2(130, 28)))
-            {
-                Plugin.StellarMissions.InitiateMission(1663);
-                cfg.IsRunning = true;
-                cfg.Save();
-            }
-            ImGui.PopStyleColor();
-        }
-        ImGui.Dummy(missionCardSize);
-
+        // 4. ACTIVE TARGET & STELLAR MISSION TELEMETRY
+        DrawActiveMissionAndTargetCard(cfg, sm, availW);
         ImGui.Spacing();
 
-        // Player Status strip
+        // 5. Player Status strip
         if (player != null)
         {
             ImGui.TextDisabled("Local Character:");
@@ -403,6 +395,184 @@ public class MainWindow : Window
             string hookStatus = player.ClassJob.RowId == 18 ? (Plugin.AutoHook.IsInstalled ? " · [AutoHook Linked]" : " · [AutoHook Standby]") : "";
             ImGui.TextUnformatted($"{player.Name} | GP: {player.CurrentGp}/{player.MaxGp} | Job: {player.ClassJob.ValueNullable?.Abbreviation ?? player.ClassJob.RowId.ToString()}{hookStatus}");
         }
+    }
+
+    private void DrawCosmicResearchCard(Configuration cfg, float availW)
+    {
+        var dl = ImGui.GetWindowDrawList();
+        var cur = ImGui.GetCursorScreenPos();
+        var accent = cfg.AccentColor;
+
+        // 1. Class Selector Tabs (11 Classes: CRP, BSM, ARM, GSM, LTW, WVR, ALC, CUL, MIN, BTN, FSH)
+        ImGui.TextColored(accent, "COSMIC RESEARCH & RELIC TOOL LEVELING");
+        ImGui.SameLine();
+        bool autoSync = cfg.AutoMatchCurrentJob;
+        if (ImGui.Checkbox("Auto-sync job##syncJob", ref autoSync))
+        {
+            cfg.AutoMatchCurrentJob = autoSync;
+            cfg.Save();
+        }
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Automatically switches the active Cosmic Research view to match your current player job.");
+
+        float btnW = (availW - 10 * 4.0f) / 11.0f;
+        for (int i = 0; i < CosmicResearchTracker.Classes.Length; i++)
+        {
+            var cInfo = CosmicResearchTracker.Classes[i];
+            bool isSel = cfg.SelectedResearchClass == i;
+            Vector4 bCol = isSel ? new Vector4(accent.X, accent.Y, accent.Z, 0.65f) : new Vector4(0.14f, 0.14f, 0.18f, 0.5f);
+
+            ImGui.PushStyleColor(ImGuiCol.Button, bCol);
+            if (ImGui.Button($"{cInfo.Abbreviation}##clsBtn_{i}", new Vector2(btnW, 24.0f)))
+            {
+                cfg.SelectedResearchClass = i;
+                cfg.Save();
+            }
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.SetTooltip($"{cInfo.Name} (Job ID: {cInfo.JobId})");
+            }
+            ImGui.PopStyleColor();
+
+            if (i < CosmicResearchTracker.Classes.Length - 1)
+                ImGui.SameLine(0, 4.0f);
+        }
+
+        ImGui.Spacing();
+
+        // 2. Tool Analysis Status Header & Dataset Bars
+        var progress = CosmicResearchTracker.GetProgress(cfg.SelectedResearchClass);
+        float cardH = progress.IsCompleted ? 160.0f : 190.0f;
+        Vector2 resCardSize = new(availW, cardH);
+        var rCur = ImGui.GetCursorScreenPos();
+
+        dl.AddRectFilled(rCur, rCur + resCardSize, ImGui.GetColorU32(new Vector4(0.10f, 0.11f, 0.16f, 0.85f)), 6.0f);
+        dl.AddRect(rCur, rCur + resCardSize, ImGui.GetColorU32(new Vector4(accent.X, accent.Y, accent.Z, 0.45f)), 6.0f);
+
+        // Header inside card
+        string stageHeader = $"{progress.ClassInfo.Name}'s Tool Analysis: {progress.StageName}";
+        dl.AddText(rCur + new Vector2(10, 8), ImGui.GetColorU32(new Vector4(0.95f, 0.95f, 0.98f, 1f)), stageHeader);
+
+        string bonusText = $"+{progress.RateBonusPercent}% {progress.StageRank} Rate";
+        float bTextW = ImGui.CalcTextSize(bonusText).X;
+        dl.AddText(rCur + new Vector2(availW - bTextW - 12.0f, 8), ImGui.GetColorU32(new Vector4(0.85f, 0.45f, 0.95f, 1f)), bonusText);
+
+        // Analytical Task Subtitle
+        string taskSub = progress.IsCompleted
+            ? "Data analysis for Auxesia has been completed. Marvelous work!"
+            : $"Current Analytical Task: N-{progress.CurrentStage} {progress.ClassInfo.Name} Data  |  Datasets Completed: {progress.CompletedDatasetsCount} / {progress.TotalAvailableDatasetsCount}";
+        dl.AddText(rCur + new Vector2(10, 26), ImGui.GetColorU32(new Vector4(0.60f, 0.70f, 0.85f, 1f)), taskSub);
+
+        // Datasets Progress Bars
+        ImGui.SetCursorScreenPos(rCur + new Vector2(10, 46));
+        float barW = availW - 20.0f;
+
+        var availableDatasets = progress.Datasets.Where(d => d.IsAvailable).ToList();
+        if (availableDatasets.Count == 0)
+        {
+            availableDatasets = progress.Datasets.Take(4).ToList();
+        }
+
+        foreach (var d in availableDatasets)
+        {
+            string barLabel;
+            Vector4 barColor;
+
+            if (d.IsCompleted)
+            {
+                barLabel = $"{d.Name}: {d.Current:N0} / {d.Required:N0} [Max: {d.Max:N0}] (COMPLETE)";
+                barColor = new Vector4(0.20f, 0.82f, 0.40f, 0.85f);
+            }
+            else
+            {
+                barLabel = $"{d.Name}: {d.Current:N0} / {d.Required:N0} [Max: {d.Max:N0}] (Needs {d.RemainingNeeded:N0} analysis)";
+                barColor = new Vector4(0.95f, 0.65f, 0.18f, 0.85f);
+            }
+
+            ImGui.PushStyleColor(ImGuiCol.PlotHistogram, barColor);
+            ImGui.ProgressBar(d.Percent, new Vector2(barW, 16.0f), barLabel);
+            ImGui.PopStyleColor();
+        }
+
+        // 3. Recommended Stellar Mission Banner inside card
+        var rec = CosmicResearchTracker.GetRecommendedMission(progress);
+        if (rec != null)
+        {
+            ImGui.Spacing();
+            ImGui.SetCursorScreenPos(rCur + new Vector2(10, cardH - 34.0f));
+
+            string recLabel = $"✦ Recommended Mission: {rec.MissionName} ({rec.Tier}) — {rec.Description}";
+            ImGui.TextColored(new Vector4(0.40f, 0.80f, 1.0f, 1f), recLabel);
+            ImGui.SameLine(availW - 170.0f);
+
+            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.20f, 0.60f, 0.95f, 0.85f));
+            if (ImGui.Button("Initiate Best Mission##recBtn", new Vector2(158, 24)))
+            {
+                Plugin.StellarMissions.InitiateMission(rec.MissionId);
+                cfg.IsRunning = true;
+                cfg.Save();
+            }
+            ImGui.PopStyleColor();
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.SetTooltip($"Initiate {rec.MissionName} and start the autonomous gathering/fishing loop.");
+            }
+        }
+
+        ImGui.SetCursorScreenPos(rCur + new Vector2(0, cardH));
+        ImGui.Dummy(new Vector2(availW, 4.0f));
+    }
+
+    private void DrawActiveMissionAndTargetCard(Configuration cfg, GatheringStateMachine sm, float availW)
+    {
+        var dl = ImGui.GetWindowDrawList();
+        var cur = ImGui.GetCursorScreenPos();
+        var player = Plugin.Objects.LocalPlayer;
+        Vector2 cardSize = new(availW, 82.0f);
+
+        dl.AddRectFilled(cur, cur + cardSize, ImGui.GetColorU32(new Vector4(0.10f, 0.12f, 0.18f, 0.75f)), 6.0f);
+        dl.AddRect(cur, cur + cardSize, ImGui.GetColorU32(new Vector4(0.25f, 0.55f, 0.95f, 0.40f)), 6.0f);
+
+        ushort activeId = Plugin.StellarMissions.ActiveMissionId;
+        string activeName = Plugin.StellarMissions.ActiveMissionName;
+        uint score = Plugin.StellarMissions.ActiveMissionScore;
+
+        dl.AddText(cur + new Vector2(10, 6), ImGui.GetColorU32(new Vector4(0.40f, 0.70f, 1.0f, 1f)), "ACTIVE MISSION & TARGET TELEMETRY");
+
+        if (activeId != 0)
+        {
+            dl.AddText(cur + new Vector2(10, 24), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 1f)), $"Mission: {activeName} (ID: {activeId})  |  Current Score: {score}");
+            dl.AddText(cur + new Vector2(10, 42), ImGui.GetColorU32(new Vector4(0.6f, 0.75f, 0.9f, 1f)), "Auxesia Waters (Emerald Springs): (-685.5, 57.1, 448.2)  |  AutoHook: Ready");
+            dl.AddText(cur + new Vector2(10, 60), ImGui.GetColorU32(new Vector4(0.2f, 0.9f, 0.5f, 1f)), $"State: {sm.CurrentState}  |  {sm.StatusMessage}");
+        }
+        else
+        {
+            dl.AddText(cur + new Vector2(10, 26), ImGui.GetColorU32(new Vector4(0.7f, 0.7f, 0.75f, 1f)), "No active mission accepted. Auto Cosmic Grind will auto-accept upon opening the counter.");
+            if (sm.CurrentTargetNode != null)
+            {
+                float dist = player != null ? Vector3.Distance(player.Position, sm.CurrentTargetNode.Position) : 0f;
+                dl.AddText(cur + new Vector2(10, 46), ImGui.GetColorU32(cfg.AccentColor), $"Gathering Node: {sm.CurrentTargetNode.Name.TextValue} ({dist:F1}m)");
+            }
+            else
+            {
+                dl.AddText(cur + new Vector2(10, 46), ImGui.GetColorU32(new Vector4(0.5f, 0.5f, 0.55f, 1f)), "Stand by at Auxesia Base or click 'Initiate Best Mission' to begin.");
+            }
+        }
+
+        // Quick action buttons on right side
+        float rX = cur.X + cardSize.X - 110.0f;
+        ImGui.SetCursorScreenPos(new Vector2(rX, cur.Y + 14.0f));
+        if (ImGui.Button("Turn In Now##actReport", new Vector2(100, 24)))
+        {
+            Plugin.StellarMissions.ReportMission();
+        }
+        ImGui.SetCursorScreenPos(new Vector2(rX, cur.Y + 44.0f));
+        if (ImGui.Button("Path to Base##actBase", new Vector2(100, 24)))
+        {
+            Plugin.Vnavmesh.MoveTo(StellarMissionHandler.AuxesiaBaseSpot, fly: cfg.AutoFly);
+        }
+
+        ImGui.SetCursorScreenPos(cur + new Vector2(0, cardSize.Y));
+        ImGui.Dummy(new Vector2(availW, 2.0f));
     }
 
     private void DrawMissionsPage(Configuration cfg, GatheringStateMachine sm)
@@ -419,36 +589,7 @@ public class MainWindow : Window
         DrawTribalLifecycleStrip(sm.CurrentState, availW);
         ImGui.Spacing();
 
-        // Active Mission Overview Card
-        var cur = ImGui.GetCursorScreenPos();
-        var dl = ImGui.GetWindowDrawList();
-        Vector2 cardSize = new(availW, 88.0f);
-        dl.AddRectFilled(cur, cur + cardSize, ImGui.GetColorU32(new Vector4(0.10f, 0.12f, 0.18f, 0.75f)), 6.0f);
-        dl.AddRect(cur, cur + cardSize, ImGui.GetColorU32(new Vector4(0.25f, 0.55f, 0.95f, 0.40f)), 6.0f);
-
-        dl.AddText(cur + new Vector2(10, 8), ImGui.GetColorU32(new Vector4(0.40f, 0.70f, 1.0f, 1f)), "ACTIVE MISSION STATUS");
-
-        ushort activeId = Plugin.StellarMissions.ActiveMissionId;
-        string mName = Plugin.StellarMissions.ActiveMissionName;
-        uint score = Plugin.StellarMissions.ActiveMissionScore;
-
-        if (activeId != 0)
-        {
-            dl.AddText(cur + new Vector2(10, 28), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 1f)), $"✦ {mName} (ID: {activeId})");
-            dl.AddText(cur + new Vector2(10, 48), ImGui.GetColorU32(new Vector4(0.85f, 0.75f, 0.45f, 1f)), $"Current Score: {score}  |  Loop State: {sm.CurrentState}  |  Completed: {cfg.TotalMissionsCompleted}");
-            dl.AddText(cur + new Vector2(10, 68), ImGui.GetColorU32(new Vector4(0.6f, 0.75f, 0.9f, 1f)), $"Status: {sm.StatusMessage}");
-        }
-        else
-        {
-            dl.AddText(cur + new Vector2(10, 30), ImGui.GetColorU32(new Vector4(0.7f, 0.7f, 0.75f, 1f)), $"No active Stellar Mission. Total Surveys Completed: {cfg.TotalMissionsCompleted}");
-            dl.AddText(cur + new Vector2(10, 52), ImGui.GetColorU32(new Vector4(0.5f, 0.5f, 0.55f, 1f)), "Auto Cosmic Grind automatically paths to the objective upon accepting any mission.");
-        }
-        ImGui.Dummy(cardSize);
-
-        ImGui.Spacing();
-        ImGui.TextColored(accent, "Tribal Daily Automation Parameters");
-        ImGui.Separator();
-
+        // Parameters
         bool continuous = cfg.ContinuousLoop;
         if (ImGui.Checkbox("Continuous Autonomous Loop (Auto-Accept -> Fly -> Gather -> Turn In -> Next)", ref continuous))
         {
@@ -456,6 +597,14 @@ public class MainWindow : Window
             dirty = true;
         }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Runs back-to-back missions continuously like an allied society beast tribe daily loop.");
+
+        bool autoRelic = cfg.AutoSelectBestRelicMission;
+        if (ImGui.Checkbox("Prioritize & Auto-Select Best Relic Mission for Selected Class", ref autoRelic))
+        {
+            cfg.AutoSelectBestRelicMission = autoRelic;
+            dirty = true;
+        }
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Evaluates dataset rewards and picks the exact mission needed to level up your cosmic tool.");
 
         bool autoAccept = cfg.AutoAcceptMissions;
         if (ImGui.Checkbox("Auto-Accept Missions when Counter is Open", ref autoAccept))
@@ -486,46 +635,58 @@ public class MainWindow : Window
         }
 
         ImGui.Spacing();
-        ImGui.TextColored(accent, "Mission Tier Priorities");
-        ImGui.Separator();
-
-        bool priA = cfg.PriorityClassA;
-        if (ImGui.Checkbox("Class A (Lv. 100)##priA", ref priA)) { cfg.PriorityClassA = priA; dirty = true; }
-        ImGui.SameLine(160);
-        bool priB = cfg.PriorityClassB;
-        if (ImGui.Checkbox("Class B (Lv. 90)##priB", ref priB)) { cfg.PriorityClassB = priB; dirty = true; }
-        ImGui.SameLine(320);
-        bool priC = cfg.PriorityClassC;
-        if (ImGui.Checkbox("Class C (Lv. 50)##priC", ref priC)) { cfg.PriorityClassC = priC; dirty = true; }
-        ImGui.SameLine(480);
-        bool priD = cfg.PriorityClassD;
-        if (ImGui.Checkbox("Class D (Lv. 10)##priD", ref priD)) { cfg.PriorityClassD = priD; dirty = true; }
-
-        ImGui.Spacing();
-        ImGui.TextColored(accent, "Manual Mission Controls");
+        ImGui.TextColored(accent, "Stellar Mission Catalog & Rewards");
         ImGui.Separator();
         ImGui.Spacing();
 
-        if (ImGui.Button("Initiate Emerald Springs (FSH 100)##btnInit1663", new Vector2(240, 28)))
+        // Mission Table
+        if (ImGui.BeginTable("##StellarMissionsCatalog", 5, ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg))
         {
-            Plugin.StellarMissions.InitiateMission(1663);
-            cfg.IsRunning = true;
-            dirty = true;
-        }
-        ImGui.SameLine();
+            ImGui.TableSetupColumn("Tier", ImGuiTableColumnFlags.WidthFixed, 55.0f);
+            ImGui.TableSetupColumn("Mission Name", ImGuiTableColumnFlags.WidthStretch);
+            ImGui.TableSetupColumn("Level", ImGuiTableColumnFlags.WidthFixed, 55.0f);
+            ImGui.TableSetupColumn("Dataset Rewards", ImGuiTableColumnFlags.WidthFixed, 180.0f);
+            ImGui.TableSetupColumn("Action", ImGuiTableColumnFlags.WidthFixed, 80.0f);
+            ImGui.TableHeadersRow();
 
-        if (ImGui.Button("Turn In Current Mission Now##btnReportNow", new Vector2(200, 28)))
-        {
-            Plugin.StellarMissions.ReportMission();
-        }
-        ImGui.SameLine();
+            DrawMissionTableRow(1663, "Class A", "Emerald Springs Specimen Survey", 100, "+13 I, +11 II, +17 III, +17 IV", cfg);
+            DrawMissionTableRow(1664, "Class A", "Aquatic Mechanism Operational Survey", 100, "+10 I, +14 II, +15 III, +19 IV", cfg);
+            DrawMissionTableRow(1665, "Class A", "Valuable Northern-central Specimens", 100, "+12 II, +18 III, +18 IV", cfg);
+            DrawMissionTableRow(1666, "Class A", "EX: Northern-central Specimen Survey", 100, "+15 I, +20 III, +20 IV", cfg);
+            DrawMissionTableRow(1660, "Class B", "Sprouting Towerling Environmental Survey", 90, "+8 I, +10 II, +12 III", cfg);
+            DrawMissionTableRow(1661, "Class B", "Cosmic Tarantula Testing", 90, "+8 I, +12 II, +10 III", cfg);
+            DrawMissionTableRow(1671, "Class C", "Large Aquatic Specimen Distribution Survey", 50, "+10 I, +10 II, +10 III", cfg);
+            DrawMissionTableRow(1650, "Class D", "Aquaculture Impact Survey", 10, "+8 I, +6 II", cfg);
+            DrawMissionTableRow(1651, "Class D", "Timberpond Environmental Survey", 10, "+6 I, +8 II", cfg);
 
-        if (ImGui.Button("Path to Base Counter##btnNavBase", new Vector2(180, 28)))
-        {
-            Plugin.Vnavmesh.MoveTo(StellarMissionHandler.AuxesiaBaseSpot, fly: cfg.AutoFly);
+            ImGui.EndTable();
         }
 
         if (dirty) cfg.Save();
+    }
+
+    private void DrawMissionTableRow(ushort missionId, string tier, string name, int level, string rewards, Configuration cfg)
+    {
+        ImGui.TableNextRow();
+        ImGui.TableSetColumnIndex(0);
+        ImGui.TextUnformatted(tier);
+
+        ImGui.TableSetColumnIndex(1);
+        ImGui.TextUnformatted(name);
+
+        ImGui.TableSetColumnIndex(2);
+        ImGui.TextUnformatted($"Lv. {level}");
+
+        ImGui.TableSetColumnIndex(3);
+        ImGui.TextColored(new Vector4(0.85f, 0.75f, 0.40f, 1f), rewards);
+
+        ImGui.TableSetColumnIndex(4);
+        if (ImGui.Button($"Initiate##btn_{missionId}", new Vector2(74, 20)))
+        {
+            Plugin.StellarMissions.InitiateMission(missionId);
+            cfg.IsRunning = true;
+            cfg.Save();
+        }
     }
 
     private void DrawTribalLifecycleStrip(BotState state, float width)
@@ -654,6 +815,7 @@ public class MainWindow : Window
         {
             cfg.TotalNodesGathered = 0;
             cfg.TotalItemsGathered = 0;
+            cfg.TotalMissionsCompleted = 0;
             dirty = true;
         }
 

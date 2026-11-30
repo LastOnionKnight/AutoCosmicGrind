@@ -3,9 +3,9 @@
     "Author": "The Last Onion Knight",
     "Name": "Auto Cosmic Grind",
     "InternalName": "AutoCosmicGrind",
-    "AssemblyVersion": "1.0.0.4",
-    "TestingAssemblyVersion": "1.0.0.4",
-    "Description": "Autonomous gathering and lifestyle loop for Cosmic Exploration. Modeled after Auto Tribes Dailies: continuous auto-accept, 3D vnavmesh flight to objectives, AutoHook fishing, automatic mission turn-in (ReportMission), and return to base counter loop.",
+    "AssemblyVersion": "1.0.0.5",
+    "TestingAssemblyVersion": "1.0.0.5",
+    "Description": "Autonomous gathering and lifestyle loop for Cosmic Exploration. Features Cosmic Research (Relic Tool) level tracking across all 11 classes, optimal dataset mission evaluation, 3D vnavmesh flight, AutoHook fishing, and automatic ReportMission turn-in.",
     "ApplicableVersion": "any",
     "Tags": [
       "cosmic",
@@ -18,6 +18,7 @@
       "fisher",
       "autohook",
       "stellar",
+      "relic",
       "turnin",
       "tribes"
     ],
@@ -27,9 +28,9 @@
     "RepoUrl": "https://github.com/LastOnionKnight/AutoCosmicGrind",
     "DalamudApiLevel": 15,
     "IsTestingExclusive": false,
-    "Punchline": "Auto Tribes-style daily automation for Cosmic Exploration.",
-    "DownloadLinkInstall": "https://github.com/LastOnionKnight/AutoCosmicGrind/releases/download/v1.0.0.4/latest.zip",
-    "DownloadLinkTesting": "https://github.com/LastOnionKnight/AutoCosmicGrind/releases/download/v1.0.0.4/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/LastOnionKnight/AutoCosmicGrind/releases/download/v1.0.0.4/latest.zip"
+    "Punchline": "Auto Tribes-style daily & relic leveling for Cosmic Exploration.",
+    "DownloadLinkInstall": "https://github.com/LastOnionKnight/AutoCosmicGrind/releases/download/v1.0.0.5/latest.zip",
+    "DownloadLinkTesting": "https://github.com/LastOnionKnight/AutoCosmicGrind/releases/download/v1.0.0.5/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/LastOnionKnight/AutoCosmicGrind/releases/download/v1.0.0.5/latest.zip"
   }
 ]

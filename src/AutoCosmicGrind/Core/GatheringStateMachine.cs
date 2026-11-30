@@ -181,8 +181,16 @@ public class GatheringStateMachine
         {
             if (Plugin.StellarMissions.IsWKSMissionAddonOpen)
             {
-                Plugin.StellarMissions.InitiateMission(1663); // Emerald Springs
-                TransitionTo(BotState.Scanning, "Initiated Emerald Springs Specimen Survey.");
+                ushort missionToStart = 1663;
+                if (Plugin.Config.AutoSelectBestRelicMission)
+                {
+                    var prog = CosmicResearchTracker.GetProgress(Plugin.Config.SelectedResearchClass);
+                    var rec = CosmicResearchTracker.GetRecommendedMission(prog);
+                    if (rec != null)
+                        missionToStart = rec.MissionId;
+                }
+                Plugin.StellarMissions.InitiateMission(missionToStart);
+                TransitionTo(BotState.Scanning, $"Initiated recommended Stellar Mission #{missionToStart}.");
                 return;
             }
             else

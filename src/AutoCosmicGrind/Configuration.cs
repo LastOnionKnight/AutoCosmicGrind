@@ -42,6 +42,12 @@ public class Configuration : IPluginConfiguration
     public bool EnableAutoHookIntegration { get; set; } = true;
     public bool AutoFishMode { get; set; } = true;
 
+    // Cosmic Research & Relic Tool Progression
+    public int SelectedResearchClass { get; set; } = 10; // Default: 10 (Fisher)
+    public bool AutoMatchCurrentJob { get; set; } = true;
+    public bool FocusRelicLeveling { get; set; } = true;
+    public bool AutoSelectBestRelicMission { get; set; } = true;
+
     // Telemetry / Session Stats
     public int TotalNodesGathered { get; set; } = 0;
     public int TotalItemsGathered { get; set; } = 0;
