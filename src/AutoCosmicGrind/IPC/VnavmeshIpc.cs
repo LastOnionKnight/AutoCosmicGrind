@@ -1,5 +1,6 @@
 using Dalamud.Plugin.Ipc;
 using System;
+using System.Globalization;
 using System.Numerics;
 
 namespace AutoCosmicGrind.IPC;
@@ -15,11 +16,12 @@ public sealed class VnavmeshIpc
     public VnavmeshIpc()
     {
         var pi = Plugin.PluginInterface;
+        // Verified exact IPC signatures registered by vnavmesh.dll
         isReadySubscriber = pi.GetIpcSubscriber<bool>("vnavmesh.Nav.IsReady");
-        moveSubscriber = pi.GetIpcSubscriber<Vector3, bool, bool>("vnavmesh.Nav.PathfindAndMoveTo");
-        isRunningSubscriber = pi.GetIpcSubscriber<bool>("vnavmesh.Nav.IsRunning");
-        pathfindInProgressSubscriber = pi.GetIpcSubscriber<bool>("vnavmesh.Nav.PathfindInProgress");
-        stopSubscriber = pi.GetIpcSubscriber<object?>("vnavmesh.Nav.Stop");
+        moveSubscriber = pi.GetIpcSubscriber<Vector3, bool, bool>("vnavmesh.SimpleMove.PathfindAndMoveTo");
+        isRunningSubscriber = pi.GetIpcSubscriber<bool>("vnavmesh.Path.IsRunning");
+        pathfindInProgressSubscriber = pi.GetIpcSubscriber<bool>("vnavmesh.SimpleMove.PathfindInProgress");
+        stopSubscriber = pi.GetIpcSubscriber<object?>("vnavmesh.Path.Stop");
     }
 
     public bool IsAvailable
@@ -51,13 +53,37 @@ public sealed class VnavmeshIpc
 
     public bool MoveTo(Vector3 destination, bool fly = true)
     {
+        Plugin.Log.Info($"[Auto Cosmic Grind] Initiating pathfinding to ({destination.X:F1}, {destination.Y:F1}, {destination.Z:F1}), fly={fly}...");
+
+        // 1. Primary: Direct vnavmesh SimpleMove IPC
         try
         {
-            return moveSubscriber.InvokeFunc(destination, fly);
+            bool ok = moveSubscriber.InvokeFunc(destination, fly);
+            if (ok)
+            {
+                Plugin.Log.Info("[Auto Cosmic Grind] vnavmesh SimpleMove IPC accepted pathfinding request.");
+                return true;
+            }
         }
         catch (Exception ex)
         {
-            Plugin.Log.Warning(ex, "Failed to invoke vnavmesh PathfindAndMoveTo.");
+            Plugin.Log.Warning(ex, "vnavmesh SimpleMove IPC failed, falling back to chat command...");
+        }
+
+        // 2. Secondary Fallback: Execute slash command (/vnav flyto or /vnav moveto)
+        try
+        {
+            string x = destination.X.ToString("F2", CultureInfo.InvariantCulture);
+            string y = destination.Y.ToString("F2", CultureInfo.InvariantCulture);
+            string z = destination.Z.ToString("F2", CultureInfo.InvariantCulture);
+            string cmd = fly ? $"/vnav flyto {x} {y} {z}" : $"/vnav moveto {x} {y} {z}";
+            Plugin.CommandManager.ProcessCommand(cmd);
+            Plugin.Log.Info($"[Auto Cosmic Grind] Executed vnav fallback command: {cmd}");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Error(ex, "Failed to execute fallback vnav command.");
             return false;
         }
     }
@@ -68,9 +94,12 @@ public sealed class VnavmeshIpc
         {
             stopSubscriber.InvokeAction();
         }
-        catch (Exception ex)
+        catch { }
+
+        try
         {
-            Plugin.Log.Warning(ex, "Failed to invoke vnavmesh Stop.");
+            Plugin.CommandManager.ProcessCommand("/vnav stop");
         }
+        catch { }
     }
 }

@@ -48,6 +48,10 @@ public class Configuration : IPluginConfiguration
     public bool FocusRelicLeveling { get; set; } = true;
     public bool AutoSelectBestRelicMission { get; set; } = true;
 
+    // Planetary Mecha-Ops Handling
+    public Core.MechaOpHandling MechaOpBehavior { get; set; } = Core.MechaOpHandling.AutoAccept;
+    public bool PauseGrindDuringMechaOp { get; set; } = true;
+
     // Telemetry / Session Stats
     public int TotalNodesGathered { get; set; } = 0;
     public int TotalItemsGathered { get; set; } = 0;

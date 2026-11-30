@@ -3,9 +3,9 @@
     "Author": "The Last Onion Knight",
     "Name": "Auto Cosmic Grind",
     "InternalName": "AutoCosmicGrind",
-    "AssemblyVersion": "1.0.0.6",
-    "TestingAssemblyVersion": "1.0.0.6",
-    "Description": "Autonomous gathering and lifestyle loop for Cosmic Exploration. Features Cosmic Research (Relic Tool) level tracking across all 11 classes, optimal dataset mission evaluation, 3D vnavmesh flight, AutoHook fishing, and automatic ReportMission turn-in.",
+    "AssemblyVersion": "1.0.0.7",
+    "TestingAssemblyVersion": "1.0.0.7",
+    "Description": "Autonomous gathering and lifestyle loop for Cosmic Exploration. Features Cosmic Research (Relic Tool) level tracking across all 11 classes, optimal dataset mission evaluation, 3D vnavmesh flight, AutoHook fishing, automatic ReportMission turn-in, and planetary Mecha-Ops management.",
     "ApplicableVersion": "any",
     "Tags": [
       "cosmic",
@@ -19,6 +19,7 @@
       "autohook",
       "stellar",
       "relic",
+      "mecha",
       "turnin",
       "tribes"
     ],
@@ -29,8 +30,8 @@
     "DalamudApiLevel": 15,
     "IsTestingExclusive": false,
     "Punchline": "Auto Tribes-style daily & relic leveling for Cosmic Exploration.",
-    "DownloadLinkInstall": "https://github.com/LastOnionKnight/AutoCosmicGrind/releases/download/v1.0.0.6/latest.zip",
-    "DownloadLinkTesting": "https://github.com/LastOnionKnight/AutoCosmicGrind/releases/download/v1.0.0.6/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/LastOnionKnight/AutoCosmicGrind/releases/download/v1.0.0.6/latest.zip"
+    "DownloadLinkInstall": "https://github.com/LastOnionKnight/AutoCosmicGrind/releases/download/v1.0.0.7/latest.zip",
+    "DownloadLinkTesting": "https://github.com/LastOnionKnight/AutoCosmicGrind/releases/download/v1.0.0.7/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/LastOnionKnight/AutoCosmicGrind/releases/download/v1.0.0.7/latest.zip"
   }
 ]

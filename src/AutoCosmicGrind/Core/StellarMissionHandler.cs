@@ -36,6 +36,66 @@ public class StellarMissionHandler
             48083, // Auxesia Bait
             "AH6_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"
         ),
+        [1664] = new MissionInfo(
+            1664,
+            "Aquatic Mechanism Operational Survey",
+            18,
+            100,
+            new Vector3(-685.48f, 57.15f, 448.15f),
+            new Vector3(-684.29f, 57.14f, 449.44f),
+            48083,
+            string.Empty
+        ),
+        [1665] = new MissionInfo(
+            1665,
+            "Valuable Northern-central Specimens",
+            18,
+            100,
+            new Vector3(-685.48f, 57.15f, 448.15f),
+            new Vector3(-684.29f, 57.14f, 449.44f),
+            48083,
+            string.Empty
+        ),
+        [1666] = new MissionInfo(
+            1666,
+            "EX: Northern-central Specimen Survey",
+            18,
+            100,
+            new Vector3(-685.48f, 57.15f, 448.15f),
+            new Vector3(-684.29f, 57.14f, 449.44f),
+            48083,
+            string.Empty
+        ),
+        [1660] = new MissionInfo(
+            1660,
+            "Sprouting Towerling Environmental Survey",
+            18,
+            90,
+            new Vector3(-685.48f, 57.15f, 448.15f),
+            new Vector3(-684.29f, 57.14f, 449.44f),
+            48083,
+            string.Empty
+        ),
+        [1661] = new MissionInfo(
+            1661,
+            "Cosmic Tarantula Testing",
+            18,
+            90,
+            new Vector3(-685.48f, 57.15f, 448.15f),
+            new Vector3(-684.29f, 57.14f, 449.44f),
+            48083,
+            string.Empty
+        ),
+        [1662] = new MissionInfo(
+            1662,
+            "Aquatic Flora Distribution Survey",
+            18,
+            90,
+            new Vector3(-685.48f, 57.15f, 448.15f),
+            new Vector3(-684.29f, 57.14f, 449.44f),
+            48083,
+            string.Empty
+        ),
         [1650] = new MissionInfo(
             1650,
             "Aquaculture Impact Survey",
@@ -67,6 +127,24 @@ public class StellarMissionHandler
             string.Empty
         )
     };
+
+    public static MissionInfo GetMissionInfo(ushort missionId)
+    {
+        if (KnownMissions.TryGetValue(missionId, out var info))
+            return info;
+
+        // Dynamic fallback for any other Auxesia Fisher mission
+        return new MissionInfo(
+            missionId,
+            $"Stellar Mission #{missionId}",
+            18,
+            100,
+            new Vector3(-685.48f, 57.15f, 448.15f),
+            new Vector3(-684.29f, 57.14f, 449.44f),
+            48083,
+            string.Empty
+        );
+    }
 
     public unsafe bool IsWKSMissionAddonOpen
     {

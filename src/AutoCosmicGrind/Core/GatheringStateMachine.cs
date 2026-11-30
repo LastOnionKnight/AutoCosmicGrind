@@ -76,6 +76,17 @@ public class GatheringStateMachine
             return;
         }
 
+        // Mecha-Op Emergency check
+        if (Plugin.Config.PauseGrindDuringMechaOp && Plugin.MechaOps.IsMechaOpActive)
+        {
+            if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Fishing])
+            {
+                Plugin.AutoHook.StopFishing();
+            }
+            StatusMessage = $"⚔️ Mecha-Op in progress ({Plugin.MechaOps.EventProgress}%) - Gathering paused";
+            return;
+        }
+
         switch (CurrentState)
         {
             case BotState.Disabled:
@@ -140,40 +151,39 @@ public class GatheringStateMachine
             // Fisher Mission
             if (player.ClassJob.RowId == 18)
             {
-                if (StellarMissionHandler.KnownMissions.TryGetValue(activeId, out var mission))
+                var mission = StellarMissionHandler.GetMissionInfo(activeId);
+                float dist = Vector3.Distance(playerPos, mission.FishingSpot);
+                if (dist > 3.0f)
                 {
-                    float dist = Vector3.Distance(playerPos, mission.FishingSpot);
-                    if (dist > 3.0f)
-                    {
-                        currentDestination = mission.FishingSpot;
-                        isNavigatingToFishingSpot = true;
-                        lastNavPosition = playerPos;
-                        lastNavProgressTime = DateTime.UtcNow;
+                    currentDestination = mission.FishingSpot;
+                    isNavigatingToFishingSpot = true;
+                    lastNavPosition = playerPos;
+                    lastNavProgressTime = DateTime.UtcNow;
 
-                        if (Plugin.Vnavmesh.MoveTo(mission.FishingSpot, fly: Plugin.Config.AutoFly))
-                        {
-                            TransitionTo(BotState.Navigating, $"Pathing to {mission.Name} ({dist:F1}m)");
-                            return;
-                        }
-                    }
-                    else
+                    Plugin.Log.Info($"[Auto Cosmic Grind] Moving to fishing spot ({mission.FishingSpot.X:F1}, {mission.FishingSpot.Y:F1}, {mission.FishingSpot.Z:F1}) for {mission.Name} (Distance: {dist:F1}m)");
+                    if (Plugin.Vnavmesh.MoveTo(mission.FishingSpot, fly: Plugin.Config.AutoFly))
                     {
-                        // Check if mission is complete before casting
-                        if (Plugin.StellarMissions.IsActiveMissionComplete)
-                        {
-                            Plugin.AutoHook.StopFishing();
-                            TransitionTo(BotState.TurningIn, "Mission complete! Turning in...");
-                            return;
-                        }
-
-                        // Already at fishing spot
-                        Plugin.Vnavmesh.Stop();
-                        Plugin.StellarMissions.FacePosition(mission.FacePosition);
-                        Plugin.AutoHook.ApplyPreset(mission.AutoHookPreset);
-                        Plugin.AutoHook.StartAutoHook();
-                        TransitionTo(BotState.Gathering, $"Fishing: {mission.Name}");
+                        TransitionTo(BotState.Navigating, $"Pathing to {mission.Name} ({dist:F1}m)");
                         return;
                     }
+                }
+                else
+                {
+                    // Check if mission is complete before casting
+                    if (Plugin.StellarMissions.IsActiveMissionComplete)
+                    {
+                        Plugin.AutoHook.StopFishing();
+                        TransitionTo(BotState.TurningIn, "Mission complete! Turning in...");
+                        return;
+                    }
+
+                    // Already at fishing spot
+                    Plugin.Vnavmesh.Stop();
+                    Plugin.StellarMissions.FacePosition(mission.FacePosition);
+                    Plugin.AutoHook.ApplyPreset(mission.AutoHookPreset);
+                    Plugin.AutoHook.StartAutoHook();
+                    TransitionTo(BotState.Gathering, $"Fishing: {mission.Name}");
+                    return;
                 }
             }
             else // Miner (16) or Botanist (17)
@@ -283,8 +293,9 @@ public class GatheringStateMachine
             {
                 Plugin.Vnavmesh.Stop();
                 var activeId = Plugin.StellarMissions.ActiveMissionId;
-                if (activeId != 0 && StellarMissionHandler.KnownMissions.TryGetValue(activeId, out var mission))
+                if (activeId != 0)
                 {
+                    var mission = StellarMissionHandler.GetMissionInfo(activeId);
                     Plugin.StellarMissions.FacePosition(mission.FacePosition);
                     Plugin.AutoHook.ApplyPreset(mission.AutoHookPreset);
                     Plugin.AutoHook.StartAutoHook();

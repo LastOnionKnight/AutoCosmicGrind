@@ -366,6 +366,19 @@ public class MainWindow : Window
         DrawTribalLifecycleStrip(sm.CurrentState, availW);
         ImGui.Spacing();
 
+        // Mecha-Op Active Alert Banner
+        if (Plugin.MechaOps.IsMechaOpActive)
+        {
+            Vector2 mechaBannerSize = new(availW, 26.0f);
+            var mCur = ImGui.GetCursorScreenPos();
+            var dl = ImGui.GetWindowDrawList();
+            dl.AddRectFilled(mCur, mCur + mechaBannerSize, ImGui.GetColorU32(new Vector4(0.85f, 0.20f, 0.20f, 0.35f)), 4.0f);
+            dl.AddRect(mCur, mCur + mechaBannerSize, ImGui.GetColorU32(new Vector4(1.0f, 0.35f, 0.35f, 0.85f)), 4.0f);
+            dl.AddText(mCur + new Vector2(10, 5), ImGui.GetColorU32(new Vector4(1.0f, 0.90f, 0.90f, 1f)), $"⚔️ PLANETARY MECHA-OP IN PROGRESS — Progress: {Plugin.MechaOps.EventProgress}% | Contribution: {Plugin.MechaOps.PersonalProgress}");
+            ImGui.Dummy(mechaBannerSize);
+            ImGui.Spacing();
+        }
+
         // 2. Telemetry Tiles
         var cardSize = new Vector2((availW - 16.0f) / 3.0f, 54.0f);
         MetricTile.Draw("Nodes Farmed", cfg.TotalNodesGathered.ToString(), "Session Total", cardSize, accent);
@@ -631,6 +644,36 @@ public class MainWindow : Window
         if (ImGui.SliderInt("Mission Session Limit (0 = Infinite)", ref maxMissions, 0, 50))
         {
             cfg.MaxMissionsToRun = maxMissions;
+            dirty = true;
+        }
+
+        ImGui.Spacing();
+        ImGui.TextColored(accent, "Planetary Mecha-Ops & Emergency Events");
+        ImGui.Separator();
+
+        int mechaMode = (int)cfg.MechaOpBehavior;
+        if (ImGui.RadioButton("Auto-Accept & Prioritize (Teleport & Defend)##moAuto", ref mechaMode, (int)MechaOpHandling.AutoAccept))
+        {
+            cfg.MechaOpBehavior = (MechaOpHandling)mechaMode;
+            dirty = true;
+        }
+        ImGui.SameLine(320);
+        if (ImGui.RadioButton("Ignore / Auto-Decline##moIgnore", ref mechaMode, (int)MechaOpHandling.Ignore))
+        {
+            cfg.MechaOpBehavior = (MechaOpHandling)mechaMode;
+            dirty = true;
+        }
+        ImGui.SameLine(520);
+        if (ImGui.RadioButton("Manual / Prompt##moManual", ref mechaMode, (int)MechaOpHandling.Manual))
+        {
+            cfg.MechaOpBehavior = (MechaOpHandling)mechaMode;
+            dirty = true;
+        }
+
+        bool pauseGrind = cfg.PauseGrindDuringMechaOp;
+        if (ImGui.Checkbox("Pause standard gathering while Mecha-Op is active", ref pauseGrind))
+        {
+            cfg.PauseGrindDuringMechaOp = pauseGrind;
             dirty = true;
         }
 
