@@ -41,6 +41,8 @@ public class Configuration : IPluginConfiguration
     // AutoHook / Fisher Integration
     public bool EnableAutoHookIntegration { get; set; } = true;
     public bool AutoFishMode { get; set; } = true;
+    public string AutoHookCustomPreset { get; set; } = "Cosmic Exploration";
+    public bool OpenAutoHookUiOnStart { get; set; } = false;
 
     // Cosmic Research & Relic Tool Progression
     public int SelectedResearchClass { get; set; } = 10; // Default: 10 (Fisher)

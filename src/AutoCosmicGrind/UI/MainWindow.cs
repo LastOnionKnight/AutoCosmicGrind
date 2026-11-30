@@ -600,8 +600,9 @@ public class MainWindow : Window
 
         if (activeId != 0)
         {
+            var info = StellarMissionHandler.GetMissionInfo(activeId);
             dl.AddText(cur + new Vector2(10, 24), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 1f)), $"Mission: {activeName} (ID: {activeId})  |  Current Score: {score}");
-            dl.AddText(cur + new Vector2(10, 42), ImGui.GetColorU32(new Vector4(0.6f, 0.75f, 0.9f, 1f)), "Auxesia Waters (Emerald Springs): (-685.5, 57.1, 448.2)  |  AutoHook: Ready");
+            dl.AddText(cur + new Vector2(10, 42), ImGui.GetColorU32(new Vector4(0.6f, 0.75f, 0.9f, 1f)), $"{info.Name} Target: ({info.FishingSpot.X:F1}, {info.FishingSpot.Y:F1}, {info.FishingSpot.Z:F1})  |  AutoHook: Linked");
             dl.AddText(cur + new Vector2(10, 60), ImGui.GetColorU32(new Vector4(0.2f, 0.9f, 0.5f, 1f)), $"State: {sm.CurrentState}  |  {sm.StatusMessage}");
         }
         else
@@ -620,15 +621,23 @@ public class MainWindow : Window
 
         // Quick action buttons on right side
         float rX = cur.X + cardSize.X - 110.0f;
-        ImGui.SetCursorScreenPos(new Vector2(rX, cur.Y + 14.0f));
-        if (ImGui.Button("Turn In Now##actReport", new Vector2(100, 24)))
+        ImGui.SetCursorScreenPos(new Vector2(rX, cur.Y + 8.0f));
+        if (ImGui.Button("Turn In Now##actReport", new Vector2(100, 22)))
         {
             Plugin.StellarMissions.ReportMission();
         }
-        ImGui.SetCursorScreenPos(new Vector2(rX, cur.Y + 44.0f));
-        if (ImGui.Button("Path to Base##actBase", new Vector2(100, 24)))
+        ImGui.SetCursorScreenPos(new Vector2(rX, cur.Y + 34.0f));
+        if (ImGui.Button("Path to Base##actBase", new Vector2(100, 22)))
         {
             Plugin.Vnavmesh.MoveTo(StellarMissionHandler.AuxesiaBaseSpot, fly: cfg.AutoFly);
+        }
+        if (player != null && player.ClassJob.RowId == 18)
+        {
+            ImGui.SetCursorScreenPos(new Vector2(rX, cur.Y + 60.0f));
+            if (ImGui.Button("🎣 AutoHook##actAH", new Vector2(100, 22)))
+            {
+                Plugin.AutoHook.OpenAutoHookUI();
+            }
         }
 
         ImGui.SetCursorScreenPos(cur + new Vector2(0, cardSize.Y));
@@ -887,7 +896,28 @@ public class MainWindow : Window
 
         if (Plugin.AutoHook.IsInstalled)
         {
-            ImGui.TextColored(new Vector4(0.2f, 0.9f, 0.4f, 1f), "✓ AutoHook detected — AutoCast, Hooking, and AutoGig active.");
+            ImGui.TextColored(new Vector4(0.2f, 0.9f, 0.4f, 1f), "✓ AutoHook detected — AutoCast, Hooking, and Preset control active.");
+
+            if (ImGui.Button("🎣 Open AutoHook UI##openAhUi"))
+            {
+                Plugin.AutoHook.OpenAutoHookUI();
+            }
+
+            ImGui.SameLine();
+            bool openOnStart = cfg.OpenAutoHookUiOnStart;
+            if (ImGui.Checkbox("Open AutoHook UI upon arriving at fishing spot", ref openOnStart))
+            {
+                cfg.OpenAutoHookUiOnStart = openOnStart;
+                dirty = true;
+            }
+
+            string preset = cfg.AutoHookCustomPreset;
+            if (ImGui.InputText("AutoHook Preset Name", ref preset, 64))
+            {
+                cfg.AutoHookCustomPreset = preset;
+                dirty = true;
+            }
+            ImGui.TextDisabled("AutoHook will activate this preset (or the specific mission preset) and commence fishing.");
         }
         else
         {

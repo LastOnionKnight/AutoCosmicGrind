@@ -12,14 +12,83 @@ public class AutoHookIntegration
         Plugin.PluginInterface.InstalledPlugins.Any(p => p.InternalName == "AutoHook" && p.IsLoaded) ||
         Plugin.CommandManager.Commands.ContainsKey("/ahstart");
 
-    public unsafe bool StartAutoHook()
+    public void OpenAutoHookUI()
     {
-        LogManager.Ipc("AutoHook", "Initiating AutoHook fishing session...");
+        try
+        {
+            if (Plugin.CommandManager.Commands.ContainsKey("/ah"))
+            {
+                Plugin.CommandManager.ProcessCommand("/ah");
+            }
+            else if (Plugin.CommandManager.Commands.ContainsKey("/autohook"))
+            {
+                Plugin.CommandManager.ProcessCommand("/autohook");
+            }
+            LogManager.Ipc("AutoHook", "Opened AutoHook UI.");
+        }
+        catch (Exception ex)
+        {
+            LogManager.Warn("AutoHook", $"Failed to open AutoHook UI: {ex.Message}");
+        }
+    }
+
+    public bool SelectPreset(string presetName)
+    {
+        if (string.IsNullOrWhiteSpace(presetName)) return false;
+        bool anySuccess = false;
+
+        // 1. Try SetPreset IPC
+        try
+        {
+            var sub = Plugin.PluginInterface.GetIpcSubscriber<string, object?>("AutoHook.SetPreset");
+            sub.InvokeAction(presetName);
+            LogManager.Ipc("AutoHook", $"IPC: AutoHook.SetPreset('{presetName}') invoked.");
+            anySuccess = true;
+        }
+        catch { }
+
+        // 2. Fallback command: /ahpreset <name>
+        try
+        {
+            Plugin.CommandManager.ProcessCommand($"/ahpreset {presetName}");
+            LogManager.Ipc("AutoHook", $"Command: /ahpreset {presetName} executed.");
+            anySuccess = true;
+        }
+        catch { }
+
+        return anySuccess;
+    }
+
+    public unsafe bool StartAutoHook(string? missionName = null, string? base64Preset = null)
+    {
+        LogManager.Ipc("AutoHook", "Configuring AutoHook & commencing fishing session...");
         bool anySuccess = false;
 
         try
         {
-            // 1. Try AutoHook IPC SetPluginState(true)
+            // 1. Select appropriate preset / options
+            if (!string.IsNullOrWhiteSpace(missionName))
+            {
+                SelectPreset(missionName);
+            }
+
+            if (!string.IsNullOrWhiteSpace(Plugin.Config.AutoHookCustomPreset))
+            {
+                SelectPreset(Plugin.Config.AutoHookCustomPreset);
+            }
+            else
+            {
+                SelectPreset("Cosmic Exploration");
+                SelectPreset("Cosmic");
+            }
+
+            // 2. Invalidate/Inject anonymous preset if provided for this mission
+            if (!string.IsNullOrWhiteSpace(base64Preset))
+            {
+                ApplyPreset(base64Preset);
+            }
+
+            // 3. Enable AutoHook Engine & AutoCast via IPC
             try
             {
                 var subState = Plugin.PluginInterface.GetIpcSubscriber<bool, object?>("AutoHook.SetPluginState");
@@ -32,20 +101,16 @@ public class AutoHookIntegration
                 LogManager.Warn("AutoHook", $"IPC SetPluginState failed: {ex.Message}");
             }
 
-            // 2. Try AutoHook IPC StartFishing (direct session start)
             try
             {
-                var subStart = Plugin.PluginInterface.GetIpcSubscriber<object?>("AutoHook.StartFishing");
-                subStart.InvokeAction();
-                LogManager.Ipc("AutoHook", "IPC: StartFishing() invoked.");
+                var subCast = Plugin.PluginInterface.GetIpcSubscriber<bool, object?>("AutoHook.SetAutoCastState");
+                subCast.InvokeAction(true);
+                LogManager.Ipc("AutoHook", "IPC: SetAutoCastState(true) invoked.");
                 anySuccess = true;
             }
-            catch (Exception ex)
-            {
-                LogManager.Warn("AutoHook", $"IPC StartFishing failed: {ex.Message}");
-            }
+            catch { }
 
-            // 3. Fallback chat commands: /ahon and /ahstart
+            // 4. Fallback chat commands: /ahon and /ahstart
             if (Plugin.CommandManager.Commands.ContainsKey("/ahon"))
             {
                 Plugin.CommandManager.ProcessCommand("/ahon");
@@ -60,12 +125,18 @@ public class AutoHookIntegration
                 anySuccess = true;
             }
 
-            // 4. Standalone Cast Action fallback (289)
+            // 5. Pull up AutoHook UI if configured
+            if (Plugin.Config.OpenAutoHookUiOnStart)
+            {
+                OpenAutoHookUI();
+            }
+
+            // 6. Commence fishing: Dispatch Action 289 (Cast) directly if ready
             var am = ActionManager.Instance();
             if (am != null && am->GetActionStatus(ActionType.Action, 289) == 0)
             {
                 am->UseAction(ActionType.Action, 289);
-                LogManager.Ipc("AutoHook", "Dispatched Action 289 (Cast) directly.");
+                LogManager.Ipc("AutoHook", "Dispatched Action 289 (Cast) to commence fishing.");
                 anySuccess = true;
             }
 

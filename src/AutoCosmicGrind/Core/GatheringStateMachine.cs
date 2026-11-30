@@ -187,8 +187,7 @@ public class GatheringStateMachine
                     }
 
                     Plugin.StellarMissions.FacePosition(mission.FacePosition);
-                    Plugin.AutoHook.ApplyPreset(mission.AutoHookPreset);
-                    Plugin.AutoHook.StartAutoHook();
+                    Plugin.AutoHook.StartAutoHook(mission.Name, mission.AutoHookPreset);
                     TransitionTo(BotState.Gathering, $"Fishing: {mission.Name}");
                     return;
                 }
@@ -432,8 +431,7 @@ public class GatheringStateMachine
                 {
                     var mission = StellarMissionHandler.GetMissionInfo(activeId);
                     Plugin.StellarMissions.FacePosition(mission.FacePosition);
-                    Plugin.AutoHook.ApplyPreset(mission.AutoHookPreset);
-                    Plugin.AutoHook.StartAutoHook();
+                    Plugin.AutoHook.StartAutoHook(mission.Name, mission.AutoHookPreset);
                     TransitionTo(BotState.Gathering, $"Arrived at {mission.Name}. Cast line via AutoHook!");
                 }
                 else
@@ -661,7 +659,8 @@ public class GatheringStateMachine
 
                 if (!isFishing && !isSpearfishing && (DateTime.UtcNow - stateEnteredTime).TotalSeconds > 2.5)
                 {
-                    Plugin.AutoHook.StartAutoHook();
+                    var mission = StellarMissionHandler.GetMissionInfo(activeId);
+                    Plugin.AutoHook.StartAutoHook(mission.Name, mission.AutoHookPreset);
                 }
                 return;
             }
