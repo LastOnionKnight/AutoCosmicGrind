@@ -49,84 +49,78 @@ public class StellarMissionHandler
         }
     }
 
-    // 6 Canonical Cosmic Exploration Fishing Waters on Planet Auxesia
-    public static readonly Vector3 PondBotanifish = new(570.18f, 186.61f, 768.71f);
-    public static readonly Vector3 FaceBotanifish = new(575.00f, 186.61f, 775.00f);
+    // 8 Canonical Cosmic Exploration Fishing Waters on Planet Auxesia
+    public static readonly Vector3 PondAquaculture = new(530.0f, 57.15f, 50.0f);
+    public static readonly Vector3 FaceAquaculture = new(535.0f, 57.15f, 52.0f);
 
-    public static readonly Vector3 PondFullBloom = new(-215.00f, 57.00f, -467.00f);
-    public static readonly Vector3 FaceFullBloom = new(-215.00f, 57.00f, -460.00f);
+    public static readonly Vector3 PondTimberpond = new(-70.0f, 57.15f, 641.0f);
+    public static readonly Vector3 FaceTimberpond = new(-68.0f, 57.15f, 645.0f);
 
-    public static readonly Vector3 PondTimberpond = new(-685.48f, 57.15f, 448.15f);
-    public static readonly Vector3 FaceTimberpond = new(-684.29f, 57.14f, 449.44f);
+    public static readonly Vector3 PondBotanifish = new(583.0f, 186.61f, 767.0f);
+    public static readonly Vector3 FaceBotanifish = new(586.0f, 186.61f, 772.0f);
 
-    public static readonly Vector3 PondAquaculture = new(-718.85f, 57.17f, 429.20f);
-    public static readonly Vector3 FaceAquaculture = new(-720.61f, 57.15f, 429.68f);
+    public static readonly Vector3 PondFullBloom = new(-232.0f, 57.10f, -456.0f);
+    public static readonly Vector3 FaceFullBloom = new(-232.0f, 57.10f, -450.0f);
 
-    public static readonly Vector3 PondMechanism = new(-714.26f, 57.07f, 400.39f);
-    public static readonly Vector3 FaceMechanism = new(-715.62f, 57.07f, 398.90f);
+    public static readonly Vector3 PondMechanism = new(-633.0f, 57.10f, 248.0f);
+    public static readonly Vector3 FaceMechanism = new(-635.0f, 57.10f, 245.0f);
 
-    public static readonly Vector3 PondStratostone = new(-715.00f, 57.00f, 415.00f);
-    public static readonly Vector3 FaceStratostone = new(-716.00f, 57.00f, 416.00f);
+    public static readonly Vector3 PondLargeMutant = new(-604.0f, 57.10f, -542.0f);
+    public static readonly Vector3 FaceLargeMutant = new(-605.0f, 57.10f, -540.0f);
 
-    // Complete mapping of all 28 Cosmic Exploration Fisher Missions (1650-1677) + Mecha-Ops
-    public static readonly Dictionary<ushort, MissionInfo> KnownMissions = new()
+    public static readonly Vector3 PondStratostone = new(-684.0f, 57.10f, 630.0f);
+    public static readonly Vector3 FaceStratostone = new(-686.0f, 57.10f, 632.0f);
+
+    public static readonly Vector3 PondMasterBotanifish = new(674.0f, 186.61f, 570.0f);
+    public static readonly Vector3 FaceMasterBotanifish = new(678.0f, 186.61f, 573.0f);
+
+    public static readonly (Vector3 Spot, Vector3 Face)[] AllPonds = new[]
     {
-        [1650] = new MissionInfo(1650, "Aquaculture Impact Survey", 18, 10, PondAquaculture, FaceAquaculture, 48083, string.Empty),
-        [1651] = new MissionInfo(1651, "Timberpond Specimen Survey", 18, 10, PondTimberpond, FaceTimberpond, 48083, string.Empty),
-        [1652] = new MissionInfo(1652, "Timberpond Environmental Survey", 18, 10, PondAquaculture, FaceAquaculture, 48083, string.Empty),
-        [1653] = new MissionInfo(1653, "Regular Base Resupply", 18, 10, PondTimberpond, FaceTimberpond, 48083, string.Empty),
-        [1654] = new MissionInfo(1654, "Large Aquatic Specimen Distribution Survey", 18, 50, PondAquaculture, FaceAquaculture, 48083, string.Empty),
-        [1655] = new MissionInfo(1655, "Auxesia Bait Suitability Testing", 18, 50, PondTimberpond, FaceTimberpond, 48083, string.Empty),
-        [1656] = new MissionInfo(1656, "Large Aquatic Specimen Collection", 18, 50, PondAquaculture, FaceAquaculture, 48083, string.Empty),
-        [1657] = new MissionInfo(1657, "Valuable Southern-central Specimens", 18, 50, PondTimberpond, FaceTimberpond, 48083, string.Empty),
-        [1658] = new MissionInfo(1658, "Sprouting Towerling Environmental Survey", 18, 90, PondBotanifish, FaceBotanifish, 48083, string.Empty),
-        [1659] = new MissionInfo(1659, "Cosmic Tarantula Testing", 18, 90, PondFullBloom, FaceFullBloom, 48083, string.Empty),
-        [1660] = new MissionInfo(1660, "Botanifish Research", 18, 90, PondBotanifish, FaceBotanifish, 48083, string.Empty),
-        [1661] = new MissionInfo(1661, "Valuable Ruin Specimens", 18, 90, PondFullBloom, FaceFullBloom, 48083, string.Empty),
-        [1662] = new MissionInfo(1662, "Aquatic Flora Distribution Survey", 18, 90, PondBotanifish, FaceBotanifish, 48083, string.Empty),
-        [1663] = new MissionInfo(1663, "Emerald Springs Specimen Survey", 18, 100, PondBotanifish, FaceBotanifish, 48083, string.Empty),
-        [1664] = new MissionInfo(1664, "Freshwater Arthrolure Testing", 18, 100, PondFullBloom, FaceFullBloom, 48083, string.Empty),
-        [1665] = new MissionInfo(1665, "Aquatic Mechanism Operational Survey", 18, 100, PondMechanism, FaceMechanism, 48083, string.Empty),
-        [1666] = new MissionInfo(1666, "Emerald Springs Environmental Survey", 18, 100, PondBotanifish, FaceBotanifish, 48083, string.Empty),
-        [1667] = new MissionInfo(1667, "Valuable Northern-central Specimens", 18, 100, PondFullBloom, FaceFullBloom, 48083, string.Empty),
-        [1668] = new MissionInfo(1668, "Aquatic Mechanism Distribution Survey", 18, 100, PondMechanism, FaceMechanism, 48083, string.Empty),
-        [1669] = new MissionInfo(1669, "EX: Northern-central Specimen Survey", 18, 100, PondFullBloom, FaceFullBloom, 48083, string.Empty),
-        [1670] = new MissionInfo(1670, "EX: Large Aquatic Organism Distribution Survey", 18, 100, PondMechanism, FaceMechanism, 48083, string.Empty),
-        [1671] = new MissionInfo(1671, "EX: Large Mutant Distribution Survey", 18, 100, PondFullBloom, FaceFullBloom, 48083, string.Empty),
-        [1672] = new MissionInfo(1672, "EX+: Full Bloom Fountain Specimen Survey", 18, 100, PondFullBloom, FaceFullBloom, 48083, string.Empty),
-        [1673] = new MissionInfo(1673, "EX+: Western Nervure Cultivation Survey", 18, 100, PondMechanism, FaceMechanism, 48083, string.Empty),
-        [1674] = new MissionInfo(1674, "EX+: Stratostone Shores Environmental Survey", 18, 100, PondStratostone, FaceStratostone, 48083, string.Empty),
-        [1675] = new MissionInfo(1675, "Master: Botanifish Diversity Survey", 18, 100, PondBotanifish, FaceBotanifish, 48083, string.Empty),
-        [1676] = new MissionInfo(1676, "Master: Botanifish Ecosystem Survey", 18, 100, PondBotanifish, FaceBotanifish, 48083, string.Empty),
-        [1677] = new MissionInfo(1677, "Master: Legendary Botanifish Survey", 18, 100, PondBotanifish, FaceBotanifish, 48083, string.Empty),
-        [1698] = new MissionInfo(1698, "Luminescent Aquatic Flora", 18, 100, PondMechanism, FaceMechanism, 48083, string.Empty),
-        [1699] = new MissionInfo(1699, "Incense Materials", 18, 100, PondFullBloom, FaceFullBloom, 48083, string.Empty)
+        (PondAquaculture, FaceAquaculture),
+        (PondTimberpond, FaceTimberpond),
+        (PondBotanifish, FaceBotanifish),
+        (PondFullBloom, FaceFullBloom),
+        (PondMechanism, FaceMechanism),
+        (PondLargeMutant, FaceLargeMutant),
+        (PondStratostone, FaceStratostone),
+        (PondMasterBotanifish, FaceMasterBotanifish)
     };
+
+    public static bool TryGetNearbyPond(Vector3 playerPos, out (Vector3 Spot, Vector3 Face) pond)
+    {
+        foreach (var p in AllPonds)
+        {
+            if (Vector3.Distance(playerPos, p.Spot) <= 25.0f)
+            {
+                pond = p;
+                return true;
+            }
+        }
+        pond = default;
+        return false;
+    }
 
     public static (Vector3 Spot, Vector3 Face) ResolvePondFromMarker(int x, int y)
     {
-        // Botanifish / Emerald Springs: near (1607, 1791) or (1698, 1594)
-        if (x > 1400 && y > 1500)
-            return (PondBotanifish, FaceBotanifish);
+        float targetX = x - 1024f;
+        float targetZ = y - 1024f;
 
-        // Full Bloom Fountain / Northern: near (792, 568) or (420, 482)
-        if (y < 800)
-            return (PondFullBloom, FaceFullBloom);
+        (Vector3 Spot, Vector3 Face) bestPond = (PondBotanifish, FaceBotanifish);
+        float minDistanceSq = float.MaxValue;
 
-        // Timberpond / Southern-central: near (954, 1665)
-        if (x > 800 && y > 1400)
-            return (PondTimberpond, FaceTimberpond);
+        foreach (var p in AllPonds)
+        {
+            float dx = targetX - p.Spot.X;
+            float dz = targetZ - p.Spot.Z;
+            float dSq = (dx * dx) + (dz * dz);
+            if (dSq < minDistanceSq)
+            {
+                minDistanceSq = dSq;
+                bestPond = p;
+            }
+        }
 
-        // Aquaculture: near (1554, 1074)
-        if (x > 1300 && y < 1400)
-            return (PondAquaculture, FaceAquaculture);
-
-        // Stratostone Shores: near (340, 1654)
-        if (x < 500 && y > 1400)
-            return (PondStratostone, FaceStratostone);
-
-        // Default to Western Nervure / Mechanism
-        return (PondMechanism, FaceMechanism);
+        return bestPond;
     }
 
     public static Vector3 ResolveClusterFromMarker(int markerX, int markerY)
@@ -140,26 +134,28 @@ public class StellarMissionHandler
 
     public static MissionInfo GetMissionInfo(ushort missionId)
     {
-        if (KnownMissions.TryGetValue(missionId, out var info))
-            return info;
-
         var player = Plugin.Objects.LocalPlayer;
-        if (player != null && Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Fishing])
+
+        // 1. If player is actively fishing or already within 25m of a pond, preserve position!
+        if (player != null)
         {
-            // Player is already actively fishing at the target hole
-            return new MissionInfo(
-                missionId,
-                $"Stellar Mission #{missionId}",
-                18,
-                100,
-                player.Position,
-                player.Position,
-                48083,
-                string.Empty
-            );
+            if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Fishing] ||
+                TryGetNearbyPond(player.Position, out _))
+            {
+                return new MissionInfo(
+                    missionId,
+                    Plugin.StellarMissions.ActiveMissionId == missionId ? Plugin.StellarMissions.ActiveMissionName : $"Stellar Mission #{missionId}",
+                    18,
+                    100,
+                    player.Position,
+                    player.Position,
+                    48083,
+                    string.Empty
+                );
+            }
         }
 
-        // Dynamic resolution from Lumina game data if not in static dictionary
+        // 2. Dynamic resolution from Lumina game data across all 11 classes
         string name = $"Stellar Mission #{missionId}";
         try
         {
@@ -176,6 +172,7 @@ public class StellarMissionHandler
                         if (catName.Contains("MIN")) job = 16;
                         else if (catName.Contains("BTN")) job = 17;
                         else if (catName.Contains("FSH")) job = 18;
+                        else job = 8; // Crafters
                     }
                 }
 
@@ -191,10 +188,15 @@ public class StellarMissionHandler
                                 var pond = ResolvePondFromMarker(marker.X, marker.Y);
                                 return new MissionInfo(missionId, name, 18, 100, pond.Spot, pond.Face, 48083, string.Empty);
                             }
-                            else
+                            else if (job == 16 || job == 17)
                             {
                                 var cluster = ResolveClusterFromMarker(marker.X, marker.Y);
                                 return new MissionInfo(missionId, name, job, 100, cluster, Vector3.Zero, 0, string.Empty);
+                            }
+                            else
+                            {
+                                // Crafters synthesize at work bench / base
+                                return new MissionInfo(missionId, name, job, 100, AuxesiaBaseSpot, Vector3.Zero, 0, string.Empty);
                             }
                         }
                     }
@@ -206,7 +208,7 @@ public class StellarMissionHandler
             Plugin.Log.Warning(ex, $"Failed to dynamically resolve mission #{missionId} from Lumina.");
         }
 
-        // Safe fallback to Botanifish pond
+        // Safe fallback
         return new MissionInfo(
             missionId,
             name,

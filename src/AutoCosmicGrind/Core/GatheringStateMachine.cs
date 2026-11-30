@@ -31,6 +31,7 @@ public class GatheringStateMachine
     public GatheringNodeTracker Tracker { get; } = new();
     public GatheringAddonHandler AddonHandler { get; } = new();
 
+    private readonly MoveStallTracker stallTracker = new();
     private IGameObject? currentTargetNode;
     private Vector3 currentDestination = Vector3.Zero;
     private bool isNavigatingToFishingSpot = false;
@@ -222,7 +223,8 @@ public class GatheringStateMachine
             {
                 var mission = StellarMissionHandler.GetMissionInfo(activeId);
                 float dist = Vector3.Distance(playerPos, mission.FishingSpot);
-                if (dist > 8.0f)
+                bool nearPond = dist <= 18.0f || StellarMissionHandler.TryGetNearbyPond(playerPos, out _);
+                if (!nearPond)
                 {
                     StartNavigation(mission.FishingSpot, isFishing: true, mission.Name);
                     return;
@@ -461,6 +463,7 @@ public class GatheringStateMachine
 
         // Immediately stop any existing pathfinding/navigation to prevent queue collision
         Plugin.Vnavmesh.Stop();
+        stallTracker.Reset();
 
         currentDestination = destination;
         isNavigatingToFishingSpot = isFishing;
@@ -469,6 +472,19 @@ public class GatheringStateMachine
         lastMoveInitiateTime = DateTime.UtcNow;
 
         float dist = Vector3.Distance(player.Position, destination);
+
+        // If destination is near base camp and player is far away, use Stellar Return!
+        if (Plugin.Config.UseStellarReturn && AuxesiaAethernet.ShouldUseReturnToBase(player.Position, destination))
+        {
+            if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+            {
+                Dismount();
+            }
+            LogManager.State($"[Navigating] Using Stellar Return (Duty Action 1) to fast-travel to base camp ({dist:F1}m away)...");
+            TryUseStellarReturn();
+            TransitionTo(BotState.ReturningToBase, $"Using Stellar Return to fast-travel to Base ({dist:F1}m)...");
+            return;
+        }
 
         // If far enough, mount up for faster ground travel (flight is disabled in Cosmic Exploration)
         if (dist > 25.0f && !Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
@@ -483,7 +499,8 @@ public class GatheringStateMachine
         // Move immediately if already mounted or close by (ALWAYS fly=false for ground navigation)
         Plugin.Log.Info($"[Auto Cosmic Grind] Moving to {targetName} ({destination.X:F1}, {destination.Y:F1}, {destination.Z:F1}), distance: {dist:F1}m (ground)");
         lastMoveInitiateTime = DateTime.UtcNow;
-        if (Plugin.Vnavmesh.MoveTo(destination, fly: false))
+        float tolerance = isFishing ? 5.0f : 3.0f;
+        if (Plugin.Vnavmesh.MoveCloseTo(destination, fly: false, tolerance: tolerance))
         {
             TransitionTo(BotState.Navigating, $"Pathing to {targetName} ({dist:F1}m)");
         }
@@ -516,12 +533,14 @@ public class GatheringStateMachine
                 }
             }
 
+            stallTracker.Reset();
             float dist = Vector3.Distance(player.Position, currentDestination);
             Plugin.Log.Info($"[Auto Cosmic Grind] Mount confirmed! Initiating ground navigation to ({currentDestination.X:F1}, {currentDestination.Y:F1}, {currentDestination.Z:F1}) ({dist:F1}m)...");
             LogManager.State($"[Navigating] Pathing to destination ({dist:F1}m)");
             lastMoveInitiateTime = DateTime.UtcNow;
             Plugin.Vnavmesh.Stop();
-            Plugin.Vnavmesh.MoveTo(currentDestination, fly: false);
+            float tolerance = isNavigatingToFishingSpot ? 5.0f : 3.0f;
+            Plugin.Vnavmesh.MoveCloseTo(currentDestination, fly: false, tolerance: tolerance);
             TransitionTo(BotState.Navigating, $"Pathing to destination ({dist:F1}m)");
             return;
         }
@@ -537,7 +556,8 @@ public class GatheringStateMachine
         if ((now - stateEnteredTime).TotalSeconds > 3.5)
         {
             Plugin.Log.Warning("[Auto Cosmic Grind] Mounting timed out or unavailable. Moving on foot...");
-            Plugin.Vnavmesh.MoveTo(currentDestination, fly: false);
+            float tolerance = isNavigatingToFishingSpot ? 5.0f : 3.0f;
+            Plugin.Vnavmesh.MoveCloseTo(currentDestination, fly: false, tolerance: tolerance);
             TransitionTo(BotState.Navigating, "Pathing on foot...");
             return;
         }
@@ -611,14 +631,15 @@ public class GatheringStateMachine
         if (isNavigatingToFishingSpot)
         {
             float dist = Vector3.Distance(playerPos, currentDestination);
-            if (dist <= 8.0f)
+            bool nearPond = dist <= 18.0f || StellarMissionHandler.TryGetNearbyPond(playerPos, out _);
+            if (nearPond)
             {
                 Plugin.Vnavmesh.Stop();
                 if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
                     Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
                 {
                     Dismount();
-                    StatusMessage = "Arrived at destination. Dismounting...";
+                    StatusMessage = "Arrived at fishing waters. Dismounting...";
                     return;
                 }
 
@@ -637,34 +658,21 @@ public class GatheringStateMachine
                 return;
             }
 
-            // Stuck detection
-            if (Vector3.Distance(playerPos, lastNavPosition) > 1.5f)
+            // MoveStallTracker: Detect NavWedges and Idle stalls (AHG/ADT pattern)
+            var stall = stallTracker.Check(playerPos, Plugin.Vnavmesh);
+            if (stall == StallKind.NavWedge)
             {
-                lastNavPosition = playerPos;
-                lastNavProgressTime = now;
+                Plugin.Log.Warning("[Auto Cosmic Grind] MoveStallTracker detected NavWedge! Attempting jump recovery and repath...");
+                Plugin.CommandManager.ProcessCommand("/gaction \"Jump\"");
+                Plugin.Vnavmesh.MoveCloseTo(currentDestination, fly: false, tolerance: 5.0f);
             }
-            else if ((now - lastNavProgressTime).TotalSeconds > 10.0)
+            else if (stall == StallKind.Idle && dist > 5.0f)
             {
-                Plugin.Log.Warning("[Auto Cosmic Grind] Navigation progress stalled. Retrying path...");
-                Plugin.Vnavmesh.Stop();
-                if (dist > 15.0f && !Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+                if ((now - lastMoveInitiateTime).TotalSeconds >= 2.0)
                 {
-                    TryMount();
-                    TransitionTo(BotState.Mounting, "Mounting up to retry path...");
-                    return;
-                }
-                lastMoveInitiateTime = now;
-                Plugin.Vnavmesh.MoveTo(currentDestination, fly: false);
-                lastNavProgressTime = now;
-            }
-
-            if (!Plugin.Vnavmesh.IsMoving && !Plugin.Vnavmesh.IsPathfinding && dist > 4.0f)
-            {
-                if ((now - lastMoveInitiateTime).TotalSeconds >= 3.0)
-                {
-                    Plugin.Log.Info($"[Auto Cosmic Grind] Vnavmesh idle for 3s ({dist:F1}m remaining). Re-sending move command...");
+                    Plugin.Log.Info($"[Auto Cosmic Grind] Path idle ({dist:F1}m remaining). Re-sending pathfind command...");
                     lastMoveInitiateTime = now;
-                    Plugin.Vnavmesh.MoveTo(currentDestination, fly: false);
+                    Plugin.Vnavmesh.MoveCloseTo(currentDestination, fly: false, tolerance: 5.0f);
                 }
             }
 
@@ -721,44 +729,20 @@ public class GatheringStateMachine
                 return;
             }
 
-            // Stuck detection & retry
-            if (Vector3.Distance(playerPos, lastNavPosition) > 1.5f)
+            // MoveStallTracker for base/cluster navigation
+            var stall = stallTracker.Check(playerPos, Plugin.Vnavmesh);
+            if (stall == StallKind.NavWedge)
             {
-                lastNavPosition = playerPos;
-                lastNavProgressTime = now;
+                Plugin.Log.Warning("[Auto Cosmic Grind] MoveStallTracker detected NavWedge! Attempting jump recovery...");
+                Plugin.CommandManager.ProcessCommand("/gaction \"Jump\"");
+                Plugin.Vnavmesh.MoveCloseTo(currentDestination, fly: false, tolerance: 3.0f);
             }
-            else if ((now - lastNavProgressTime).TotalSeconds > 12.0)
+            else if (stall == StallKind.Idle && dist > 4.0f)
             {
-                Plugin.Log.Warning("[Auto Cosmic Grind] Navigation progress stalled. Retrying path...");
-                Plugin.Vnavmesh.Stop();
-                if (dist > 15.0f && !Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+                if ((now - lastMoveInitiateTime).TotalSeconds >= 2.0)
                 {
-                    TryMount();
-                    TransitionTo(BotState.Mounting, "Mounting up to retry path...");
-                    return;
-                }
-                lastMoveInitiateTime = now;
-                Plugin.Vnavmesh.MoveTo(currentDestination, fly: false);
-                lastNavProgressTime = now;
-            }
-
-            if (!Plugin.Vnavmesh.IsMoving && !Plugin.Vnavmesh.IsPathfinding && dist > 6.5f)
-            {
-                if ((now - lastMoveInitiateTime).TotalSeconds >= 3.0)
-                {
-                    Plugin.Log.Info($"[Auto Cosmic Grind] Vnavmesh idle for 3s ({dist:F1}m to base). Re-sending move command...");
                     lastMoveInitiateTime = now;
-                    Plugin.Vnavmesh.MoveTo(currentDestination, fly: false);
-                }
-            }
-
-            // If pathing on foot, activate Stellar Sprint (Duty Action 2)
-            if (!Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] && dist > 15.0f)
-            {
-                if ((now - lastStellarSprintAttemptTime).TotalSeconds > 10.0)
-                {
-                    lastStellarSprintAttemptTime = now;
-                    TryUseStellarSprint();
+                    Plugin.Vnavmesh.MoveCloseTo(currentDestination, fly: false, tolerance: 3.0f);
                 }
             }
 
@@ -1088,6 +1072,25 @@ public class GatheringStateMachine
     private unsafe void ProcessReturningToBase(Vector3 playerPos)
     {
         float dist = Vector3.Distance(playerPos, currentDestination);
+
+        // If distance is far (> 80m) and Stellar Return has not been used yet:
+        if (Plugin.Config.UseStellarReturn && !stellarReturnAttempted && dist > 80.0f)
+        {
+            if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+            {
+                Dismount();
+                StatusMessage = "Dismounting to use Stellar Return...";
+                return;
+            }
+
+            stellarReturnAttempted = true;
+            stellarReturnTime = DateTime.UtcNow;
+            LogManager.State("[ReturningToBase] Executing Stellar Return (Duty Action 1) for rapid return to base...");
+            TryUseStellarReturn();
+            StatusMessage = "Executing Stellar Return (Duty Action 1)...";
+            return;
+        }
+
         if (dist <= 6.0f)
         {
             Plugin.Vnavmesh.Stop();
@@ -1098,6 +1101,7 @@ public class GatheringStateMachine
                 return;
             }
 
+            stellarReturnAttempted = false;
             if (Plugin.Config.ContinuousLoop)
             {
                 TransitionTo(BotState.Scanning, "Returned to Mission Counter. Grabbing next mission...");
@@ -1110,16 +1114,16 @@ public class GatheringStateMachine
         }
 
         var now = DateTime.UtcNow;
-        if (Vector3.Distance(playerPos, lastNavPosition) > 1.5f)
+        var stall = stallTracker.Check(playerPos, Plugin.Vnavmesh);
+        if (stall == StallKind.NavWedge)
         {
-            lastNavPosition = playerPos;
-            lastNavProgressTime = now;
+            Plugin.Log.Warning("[Auto Cosmic Grind] MoveStallTracker detected NavWedge on return! Attempting jump recovery...");
+            Plugin.CommandManager.ProcessCommand("/gaction \"Jump\"");
+            Plugin.Vnavmesh.MoveCloseTo(currentDestination, fly: false, tolerance: 3.0f);
         }
-        else if ((now - lastNavProgressTime).TotalSeconds > 15.0)
+        else if (stall == StallKind.Idle && dist > 6.0f)
         {
-            Plugin.Vnavmesh.Stop();
-            TransitionTo(BotState.Idle, "Arrived near mission hub.");
-            return;
+            Plugin.Vnavmesh.MoveCloseTo(currentDestination, fly: false, tolerance: 3.0f);
         }
 
         StatusMessage = $"Returning to Base Counter: {dist:F1}m remaining";

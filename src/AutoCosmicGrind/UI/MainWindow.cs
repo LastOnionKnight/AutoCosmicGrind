@@ -678,7 +678,12 @@ public class MainWindow : Window
         {
             var info = StellarMissionHandler.GetMissionInfo(activeId);
             dl.AddText(cur + new Vector2(10, 24), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 1f)), $"Mission: {activeName} (ID: {activeId})  |  Current Score: {score}");
-            dl.AddText(cur + new Vector2(10, 42), ImGui.GetColorU32(new Vector4(0.6f, 0.75f, 0.9f, 1f)), $"{info.Name} Target: ({info.FishingSpot.X:F1}, {info.FishingSpot.Y:F1}, {info.FishingSpot.Z:F1})  |  AutoHook: Linked");
+            string targetDesc = player != null && player.ClassJob.RowId == 18
+                ? $"{info.Name} Waters: ({info.FishingSpot.X:F1}, {info.FishingSpot.Y:F1}, {info.FishingSpot.Z:F1})  |  AutoHook: Active"
+                : (player != null && (player.ClassJob.RowId == 16 || player.ClassJob.RowId == 17)
+                    ? $"{info.Name} Cluster: ({info.FishingSpot.X:F1}, {info.FishingSpot.Y:F1}, {info.FishingSpot.Z:F1})  |  vnavmesh: Active"
+                    : $"{info.Name} Synthesis  |  Artisan IPC: Active");
+            dl.AddText(cur + new Vector2(10, 42), ImGui.GetColorU32(new Vector4(0.6f, 0.75f, 0.9f, 1f)), targetDesc);
             dl.AddText(cur + new Vector2(10, 60), ImGui.GetColorU32(new Vector4(0.2f, 0.9f, 0.5f, 1f)), $"State: {sm.CurrentState}  |  {sm.StatusMessage}");
         }
         else
@@ -904,9 +909,29 @@ public class MainWindow : Window
         }
 
         ImGui.Spacing();
-        ImGui.TextColored(accent, "Stellar Mission Catalog & Rewards");
+        ImGui.TextColored(accent, "Stellar Mission Catalog & Rewards (All 11 Classes)");
         ImGui.Separator();
         ImGui.Spacing();
+
+        // Job Selector Combo for all 11 classes
+        string[] classNames = CosmicResearchTracker.Classes.Select(c => $"{c.Abbreviation} - {c.Name}").ToArray();
+        int selectedClass = Math.Clamp(cfg.SelectedResearchClass, 0, 10);
+        if (ImGui.Combo("Select Job##catClassCombo", ref selectedClass, classNames, classNames.Length))
+        {
+            cfg.SelectedResearchClass = selectedClass;
+            dirty = true;
+        }
+        ImGui.SameLine();
+        var curClass = CosmicResearchTracker.Classes[selectedClass];
+        var p = Plugin.Objects.LocalPlayer;
+        if (p != null && p.ClassJob.RowId != curClass.JobId)
+        {
+            if (ImGui.Button($"🔁 Equip {curClass.Abbreviation}##equipCatJob", new Vector2(90, 24)))
+            {
+                JobSwitcher.SwitchToJob((byte)curClass.JobId);
+            }
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"Equip player gearset for {curClass.Name}");
+        }
 
         // Mission Table
         if (ImGui.BeginTable("##StellarMissionsCatalog", 5, ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg))
@@ -918,15 +943,45 @@ public class MainWindow : Window
             ImGui.TableSetupColumn("Action", ImGuiTableColumnFlags.WidthFixed, 80.0f);
             ImGui.TableHeadersRow();
 
-            DrawMissionTableRow(1663, "Class A", "Emerald Springs Specimen Survey", 100, "+13 I, +11 II, +17 III, +17 IV", cfg);
-            DrawMissionTableRow(1664, "Class A", "Aquatic Mechanism Operational Survey", 100, "+10 I, +14 II, +15 III, +19 IV", cfg);
-            DrawMissionTableRow(1665, "Class A", "Valuable Northern-central Specimens", 100, "+12 II, +18 III, +18 IV", cfg);
-            DrawMissionTableRow(1666, "Class A", "EX: Northern-central Specimen Survey", 100, "+15 I, +20 III, +20 IV", cfg);
-            DrawMissionTableRow(1660, "Class B", "Sprouting Towerling Environmental Survey", 90, "+8 I, +10 II, +12 III", cfg);
-            DrawMissionTableRow(1661, "Class B", "Cosmic Tarantula Testing", 90, "+8 I, +12 II, +10 III", cfg);
-            DrawMissionTableRow(1671, "Class C", "Large Aquatic Specimen Distribution Survey", 50, "+10 I, +10 II, +10 III", cfg);
-            DrawMissionTableRow(1650, "Class D", "Aquaculture Impact Survey", 10, "+8 I, +6 II", cfg);
-            DrawMissionTableRow(1651, "Class D", "Timberpond Environmental Survey", 10, "+6 I, +8 II", cfg);
+            if (curClass.JobId == 18) // Fisher
+            {
+                DrawMissionTableRow(1663, "Class A", "Emerald Springs Specimen Survey", 100, "+13 I, +11 II, +17 III, +17 IV", cfg, curClass.JobId);
+                DrawMissionTableRow(1664, "Class A", "Aquatic Mechanism Operational Survey", 100, "+10 I, +14 II, +15 III, +19 IV", cfg, curClass.JobId);
+                DrawMissionTableRow(1665, "Class A", "Valuable Northern-central Specimens", 100, "+12 II, +18 III, +18 IV", cfg, curClass.JobId);
+                DrawMissionTableRow(1666, "Class A", "EX: Northern-central Specimen Survey", 100, "+15 I, +20 III, +20 IV", cfg, curClass.JobId);
+                DrawMissionTableRow(1660, "Class B", "Botanifish Research", 90, "+8 I, +10 II, +12 III", cfg, curClass.JobId);
+                DrawMissionTableRow(1661, "Class B", "Valuable Ruin Specimens", 90, "+8 I, +12 II, +10 III", cfg, curClass.JobId);
+                DrawMissionTableRow(1671, "Class C", "Large Aquatic Specimen Distribution Survey", 50, "+10 I, +10 II, +10 III", cfg, curClass.JobId);
+                DrawMissionTableRow(1650, "Class D", "Aquaculture Impact Survey", 10, "+8 I, +6 II", cfg, curClass.JobId);
+                DrawMissionTableRow(1651, "Class D", "Timberpond Specimen Survey", 10, "+6 I, +8 II", cfg, curClass.JobId);
+            }
+            else if (curClass.JobId == 16) // Miner
+            {
+                DrawMissionTableRow(387, "Class A", "Rare Ore Operational Survey", 100, "+15 I, +20 III, +20 IV", cfg, curClass.JobId);
+                DrawMissionTableRow(382, "Class A", "Alloy Processing Materials", 100, "+12 II, +18 III, +18 IV", cfg, curClass.JobId);
+                DrawMissionTableRow(378, "Class B", "Outer Sector Survey", 90, "+8 I, +12 II, +10 III", cfg, curClass.JobId);
+                DrawMissionTableRow(374, "Class B", "Spire Cluster Excavation", 90, "+8 I, +10 II, +12 III", cfg, curClass.JobId);
+                DrawMissionTableRow(371, "Class C", "Deep Shaft Excavation", 50, "+10 I, +10 II, +10 III", cfg, curClass.JobId);
+                DrawMissionTableRow(361, "Class D", "Hub Vicinity Survey", 10, "+8 I, +6 II", cfg, curClass.JobId);
+            }
+            else if (curClass.JobId == 17) // Botanist
+            {
+                DrawMissionTableRow(432, "Class A", "Tanning Agents", 100, "+15 I, +20 III, +20 IV", cfg, curClass.JobId);
+                DrawMissionTableRow(427, "Class A", "Flora Sample Collection", 100, "+12 II, +18 III, +18 IV", cfg, curClass.JobId);
+                DrawMissionTableRow(423, "Class B", "Outer Sector Harvesting", 90, "+8 I, +12 II, +10 III", cfg, curClass.JobId);
+                DrawMissionTableRow(419, "Class B", "Sylvan Cluster Harvesting", 90, "+8 I, +10 II, +12 III", cfg, curClass.JobId);
+                DrawMissionTableRow(416, "Class C", "Deep Canopy Collection", 50, "+10 I, +10 II, +10 III", cfg, curClass.JobId);
+                DrawMissionTableRow(406, "Class D", "Hub Vicinity Survey", 10, "+8 I, +6 II", cfg, curClass.JobId);
+            }
+            else // 8 Crafters (CRP, BSM, ARM, GSM, LTW, WVR, ALC, CUL)
+            {
+                ushort baseId = (ushort)((curClass.Index * 45) + 1);
+                DrawMissionTableRow((ushort)(baseId + 26), "Class A", $"High-grade {curClass.Name} Production", 100, "+15 I, +20 III, +20 IV", cfg, curClass.JobId);
+                DrawMissionTableRow((ushort)(baseId + 21), "Class A", $"Advanced {curClass.Name} Fieldwork", 100, "+12 II, +18 III, +18 IV", cfg, curClass.JobId);
+                DrawMissionTableRow((ushort)(baseId + 13), "Class B", $"{curClass.Name} Technical Testing", 90, "+8 I, +12 II, +10 III", cfg, curClass.JobId);
+                DrawMissionTableRow((ushort)(baseId + 6), "Class C", $"{curClass.Name} Custom Parts", 50, "+10 I, +10 II, +10 III", cfg, curClass.JobId);
+                DrawMissionTableRow((ushort)(baseId + 0), "Class D", $"{curClass.Name} Fieldwork Provision", 10, "+8 I, +6 II", cfg, curClass.JobId);
+            }
 
             ImGui.EndTable();
         }
@@ -934,7 +989,7 @@ public class MainWindow : Window
         if (dirty) cfg.Save();
     }
 
-    private void DrawMissionTableRow(ushort missionId, string tier, string name, int level, string rewards, Configuration cfg)
+    private void DrawMissionTableRow(ushort missionId, string tier, string name, int level, string rewards, Configuration cfg, uint targetJobId = 0)
     {
         ImGui.TableNextRow();
         ImGui.TableSetColumnIndex(0);
@@ -952,6 +1007,11 @@ public class MainWindow : Window
         ImGui.TableSetColumnIndex(4);
         if (ImGui.Button($"Initiate##btn_{missionId}", new Vector2(74, 20)))
         {
+            var pl = Plugin.Objects.LocalPlayer;
+            if (pl != null && targetJobId != 0 && pl.ClassJob.RowId != targetJobId)
+            {
+                JobSwitcher.SwitchToJob((byte)targetJobId);
+            }
             Plugin.StellarMissions.InitiateMission(missionId);
             cfg.IsRunning = true;
             cfg.Save();
