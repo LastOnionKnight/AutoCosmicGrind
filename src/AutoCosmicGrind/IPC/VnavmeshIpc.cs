@@ -57,11 +57,6 @@ public sealed class VnavmeshIpc
         Plugin.Log.Info($"[Auto Cosmic Grind] Initiating pathfinding to ({destination.X:F1}, {destination.Y:F1}, {destination.Z:F1}), fly={fly}...");
         LogManager.State($"[Navigating] Moving to ({destination.X:F1}, {destination.Y:F1}, {destination.Z:F1}) (fly={fly})");
 
-        string x = destination.X.ToString("F2", CultureInfo.InvariantCulture);
-        string y = destination.Y.ToString("F2", CultureInfo.InvariantCulture);
-        string z = destination.Z.ToString("F2", CultureInfo.InvariantCulture);
-        string cmd = fly ? $"/vnav flyto {x} {y} {z}" : $"/vnav moveto {x} {y} {z}";
-
         // 1. Primary: Direct vnavmesh SimpleMove IPC
         bool ipcOk = false;
         try
@@ -73,13 +68,17 @@ public sealed class VnavmeshIpc
             Plugin.Log.Warning(ex, "vnavmesh SimpleMove IPC call threw exception.");
         }
 
-        // 2. Also send chat command if IPC failed or if flying (to guarantee takeoff trigger)
-        if (!ipcOk || fly)
+        // 2. Fallback: Chat command ONLY if IPC failed
+        if (!ipcOk)
         {
             try
             {
+                string x = destination.X.ToString("F2", CultureInfo.InvariantCulture);
+                string y = destination.Y.ToString("F2", CultureInfo.InvariantCulture);
+                string z = destination.Z.ToString("F2", CultureInfo.InvariantCulture);
+                string cmd = fly ? $"/vnav flyto {x} {y} {z}" : $"/vnav moveto {x} {y} {z}";
                 Plugin.CommandManager.ProcessCommand(cmd);
-                Plugin.Log.Info($"[Auto Cosmic Grind] Executed vnav movement command: {cmd}");
+                Plugin.Log.Info($"[Auto Cosmic Grind] Executed vnav fallback command: {cmd}");
                 return true;
             }
             catch (Exception ex)

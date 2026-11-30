@@ -33,6 +33,7 @@ public class StellarMissionHandler
                 foreach (var obj in Plugin.Objects)
                 {
                     if (obj == null) continue;
+                    if (obj.ObjectKind != Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc) continue;
                     var name = obj.Name.TextValue;
                     if (name.Contains("Phasingway", StringComparison.OrdinalIgnoreCase) ||
                         name.Contains("Researchingway", StringComparison.OrdinalIgnoreCase) ||

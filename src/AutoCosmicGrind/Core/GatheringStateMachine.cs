@@ -42,6 +42,7 @@ public class GatheringStateMachine
     private DateTime lastMissionInitiateAttemptTime = DateTime.MinValue;
     private bool wasFishing = false;
     private DateTime lastAutoHookTriggerTime = DateTime.MinValue;
+    private DateTime lastMoveInitiateTime = DateTime.MinValue;
 
     public IGameObject? CurrentTargetNode => currentTargetNode;
 
@@ -333,6 +334,7 @@ public class GatheringStateMachine
         isNavigatingToFishingSpot = isFishing;
         lastNavPosition = player.Position;
         lastNavProgressTime = DateTime.UtcNow;
+        lastMoveInitiateTime = DateTime.UtcNow;
 
         float dist = Vector3.Distance(player.Position, destination);
 
@@ -372,6 +374,7 @@ public class GatheringStateMachine
             float dist = Vector3.Distance(player.Position, currentDestination);
             Plugin.Log.Info($"[Auto Cosmic Grind] Mount confirmed! Initiating 3D flight to ({currentDestination.X:F1}, {currentDestination.Y:F1}, {currentDestination.Z:F1}) ({dist:F1}m)...");
             LogManager.State($"[Navigating] Flying to destination ({dist:F1}m)");
+            lastMoveInitiateTime = DateTime.UtcNow;
             Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly);
             TransitionTo(BotState.Navigating, $"Flying to destination ({dist:F1}m)");
             return;
@@ -402,6 +405,11 @@ public class GatheringStateMachine
 
     private unsafe void ProcessNavigating(Vector3 playerPos)
     {
+        var player = Plugin.Objects.LocalPlayer;
+        if (player == null) return;
+
+        var now = DateTime.UtcNow;
+
         // If character is actively fishing, immediately switch to Gathering
         if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Fishing])
         {
@@ -413,6 +421,39 @@ public class GatheringStateMachine
                 return;
             }
         }
+
+        // DYNAMIC ACTIVE MISSION CHECK:
+        // If Fisher has an active mission, verify we are pathing to that mission's spot!
+        var curMissionId = Plugin.StellarMissions.ActiveMissionId;
+        if (player.ClassJob.RowId == 18)
+        {
+            if (curMissionId != 0)
+            {
+                if (Plugin.StellarMissions.IsActiveMissionComplete)
+                {
+                    Plugin.Vnavmesh.Stop();
+                    TransitionTo(BotState.TurningIn, "Mission objective already complete. Turning in...");
+                    return;
+                }
+
+                var mission = StellarMissionHandler.GetMissionInfo(curMissionId);
+                // If we were pathing elsewhere (e.g. to base or an old spot), reroute immediately!
+                if (!isNavigatingToFishingSpot || Vector3.Distance(currentDestination, mission.FishingSpot) > 5.0f)
+                {
+                    Plugin.Log.Info($"[Auto Cosmic Grind] Active mission detected (#{curMissionId}: {mission.Name}). Rerouting to fishing waters ({mission.FishingSpot.X:F1}, {mission.FishingSpot.Y:F1}, {mission.FishingSpot.Z:F1})...");
+                    StartNavigation(mission.FishingSpot, isFishing: true, mission.Name);
+                    return;
+                }
+            }
+            else if (isNavigatingToFishingSpot)
+            {
+                // We were navigating to a fishing spot but mission was turned in or cancelled
+                Plugin.Vnavmesh.Stop();
+                TransitionTo(BotState.Scanning, "No active mission. Rescanning...");
+                return;
+            }
+        }
+
         // 1. Stellar Mission Fishing Hole Navigation
         if (isNavigatingToFishingSpot)
         {
@@ -444,7 +485,6 @@ public class GatheringStateMachine
             }
 
             // Stuck detection
-            var now = DateTime.UtcNow;
             if (Vector3.Distance(playerPos, lastNavPosition) > 1.5f)
             {
                 lastNavPosition = playerPos;
@@ -460,13 +500,19 @@ public class GatheringStateMachine
                     TransitionTo(BotState.Mounting, "Mounting up to retry flight path...");
                     return;
                 }
+                lastMoveInitiateTime = now;
                 Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly);
                 lastNavProgressTime = now;
             }
 
             if (!Plugin.Vnavmesh.IsMoving && !Plugin.Vnavmesh.IsPathfinding && dist > 4.0f)
             {
-                Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly);
+                if ((now - lastMoveInitiateTime).TotalSeconds >= 3.0)
+                {
+                    Plugin.Log.Info($"[Auto Cosmic Grind] Vnavmesh idle for 3s ({dist:F1}m remaining). Re-sending move command...");
+                    lastMoveInitiateTime = now;
+                    Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly);
+                }
             }
 
             StatusMessage = $"Pathing to cosmic fishing waters: {dist:F1}m";
@@ -500,7 +546,6 @@ public class GatheringStateMachine
             }
 
             // Stuck detection & retry
-            var now = DateTime.UtcNow;
             if (Vector3.Distance(playerPos, lastNavPosition) > 1.5f)
             {
                 lastNavPosition = playerPos;
@@ -516,13 +561,19 @@ public class GatheringStateMachine
                     TransitionTo(BotState.Mounting, "Mounting up to retry flight path...");
                     return;
                 }
+                lastMoveInitiateTime = now;
                 Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly);
                 lastNavProgressTime = now;
             }
 
             if (!Plugin.Vnavmesh.IsMoving && !Plugin.Vnavmesh.IsPathfinding && dist > 6.5f)
             {
-                Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly);
+                if ((now - lastMoveInitiateTime).TotalSeconds >= 3.0)
+                {
+                    Plugin.Log.Info($"[Auto Cosmic Grind] Vnavmesh idle for 3s ({dist:F1}m to base). Re-sending move command...");
+                    lastMoveInitiateTime = now;
+                    Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly);
+                }
             }
 
             StatusMessage = $"Pathing to destination: {dist:F1}m remaining";
@@ -573,7 +624,11 @@ public class GatheringStateMachine
 
         if (!Plugin.Vnavmesh.IsMoving && !Plugin.Vnavmesh.IsPathfinding && nodeDist > 3.5f)
         {
-            Plugin.Vnavmesh.MoveTo(currentTargetNode.Position, fly: Plugin.Config.AutoFly);
+            if ((nowDate - lastMoveInitiateTime).TotalSeconds >= 3.0)
+            {
+                lastMoveInitiateTime = nowDate;
+                Plugin.Vnavmesh.MoveTo(currentTargetNode.Position, fly: Plugin.Config.AutoFly);
+            }
         }
 
         StatusMessage = $"Navigating: {nodeDist:F1}m remaining";
@@ -857,6 +912,7 @@ public class GatheringStateMachine
         if (newState == BotState.Navigating)
         {
             lastNavProgressTime = DateTime.UtcNow;
+            lastMoveInitiateTime = DateTime.UtcNow;
             var player = Plugin.Objects.LocalPlayer;
             if (player != null)
                 lastNavPosition = player.Position;
