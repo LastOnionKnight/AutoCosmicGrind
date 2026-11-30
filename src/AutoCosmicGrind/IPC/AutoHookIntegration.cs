@@ -66,15 +66,35 @@ public class AutoHookIntegration
     {
         try
         {
+            // 1. Invoke AutoHook IPC to disable the plugin engine immediately
+            try
+            {
+                var sub = Plugin.PluginInterface.GetIpcSubscriber<bool, object>("AutoHook.SetPluginState");
+                sub.InvokeAction(false);
+            }
+            catch { }
+
+            try
+            {
+                var subCast = Plugin.PluginInterface.GetIpcSubscriber<bool, object>("AutoHook.SetAutoCastState");
+                subCast.InvokeAction(false);
+            }
+            catch { }
+
+            // 2. Process command /ahstop
             if (Plugin.CommandManager.Commands.ContainsKey("/ahstop"))
             {
                 Plugin.CommandManager.ProcessCommand("/ahstop");
             }
 
+            // 3. Stand up / Quit fishing action 299
             var am = ActionManager.Instance();
-            if (am != null && am->GetActionStatus(ActionType.Action, 299) == 0)
+            if (am != null)
             {
-                am->UseAction(ActionType.Action, 299); // Quit Fishing (299)
+                if (am->GetActionStatus(ActionType.Action, 299) == 0)
+                {
+                    am->UseAction(ActionType.Action, 299); // Quit Fishing (299)
+                }
             }
         }
         catch (Exception ex)
