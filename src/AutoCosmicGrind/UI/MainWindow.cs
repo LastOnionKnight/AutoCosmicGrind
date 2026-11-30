@@ -2,6 +2,7 @@ using Dalamud.Interface.Windowing;
 using Dalamud.Bindings.ImGui;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using AutoCosmicGrind.Core;
 using AutoCosmicGrind.UI.Components;
@@ -25,24 +26,23 @@ public class MainWindow : Window
         var cfg = Plugin.Config;
         var look = Plugin.GlassworkHost.Look;
 
-        // Dynamic size constraints: compact ribbon vs expanded dashboard
         if (cfg.IsCompact)
         {
             SizeConstraints = new WindowSizeConstraints
             {
-                MinimumSize = new Vector2(680, 42),
-                MaximumSize = new Vector2(900, 42)
+                MinimumSize = new Vector2(720, 42),
+                MaximumSize = new Vector2(1000, 42)
             };
-            Size = new Vector2(740, 42);
+            Size = new Vector2(780, 42);
         }
         else
         {
             SizeConstraints = new WindowSizeConstraints
             {
-                MinimumSize = new Vector2(680, 420),
-                MaximumSize = new Vector2(900, 520)
+                MinimumSize = new Vector2(720, 480),
+                MaximumSize = new Vector2(1000, 650)
             };
-            Size = new Vector2(740, 440);
+            Size = new Vector2(780, 500);
         }
 
         WindowChrome.Push(look);
@@ -80,7 +80,7 @@ public class MainWindow : Window
         if (!cfg.IsCompact)
         {
             float contentTop = winPos.Y + 44.0f;
-            float dockHeight = 50.0f;
+            float dockHeight = 48.0f;
             float contentHeight = winSize.Y - 44.0f - dockHeight;
 
             // Nav Rail on Left (52px wide)
@@ -88,20 +88,19 @@ public class MainWindow : Window
             DrawNavRail(dl, new Vector2(winPos.X, contentTop), new Vector2(railWidth, contentHeight), cfg);
 
             // Page Content Area
-            float pageX = winPos.X + railWidth + 8.0f;
-            float pageWidth = winSize.X - railWidth - 16.0f;
+            float pageX = winPos.X + railWidth + 12.0f;
+            float pageWidth = winSize.X - railWidth - 24.0f;
             DrawPageContent(new Vector2(pageX, contentTop + 4.0f), new Vector2(pageWidth, contentHeight - 8.0f), cfg, sm);
 
-            // Bottom Action Dock
+            // Bottom Action Dock (matches Auto FATE Grind dock)
             DrawActionDock(dl, new Vector2(winPos.X, winPos.Y + winSize.Y - dockHeight), new Vector2(winSize.X, dockHeight), cfg, sm);
         }
     }
 
     private void DrawGlassShell(ImDrawListPtr dl, Vector2 pos, Vector2 size, Glasswork.Look look)
     {
-        // Dark translucent glass background
-        uint bgCol = ImGui.GetColorU32(new Vector4(0.09f, 0.09f, 0.12f, 0.94f));
-        uint borderCol = ImGui.GetColorU32(new Vector4(0.35f, 0.35f, 0.40f, 0.35f));
+        uint bgCol = ImGui.GetColorU32(new Vector4(0.08f, 0.08f, 0.11f, 0.95f));
+        uint borderCol = ImGui.GetColorU32(new Vector4(0.32f, 0.32f, 0.38f, 0.40f));
         dl.AddRectFilled(pos, pos + size, bgCol, 8.0f);
         dl.AddRect(pos, pos + size, borderCol, 8.0f, ImDrawFlags.None, 1.0f);
     }
@@ -111,7 +110,7 @@ public class MainWindow : Window
         float midY = pos.Y + height * 0.5f;
         float curX = pos.X + 12.0f;
 
-        // App Icon / Sprout Emblem
+        // App Icon Emblem
         dl.AddText(new Vector2(curX, midY - 9.0f), ImGui.GetColorU32(new Vector4(0.95f, 0.45f, 0.65f, 1f)), "🌸");
         curX += 24.0f;
 
@@ -162,7 +161,6 @@ public class MainWindow : Window
             }
         }
 
-        // Draw rounded Pill
         Vector2 pillSize = new(ImGui.CalcTextSize(pillLabel).X + 16.0f, 20.0f);
         Vector2 pillMin = new(curX, midY - 10.0f);
         Vector2 pillMax = pillMin + pillSize;
@@ -172,8 +170,6 @@ public class MainWindow : Window
         dl.AddText(new Vector2(pillMin.X + 8.0f, midY - 7.0f), ImGui.GetColorU32(pillText), pillLabel);
 
         curX += pillSize.X + 8.0f;
-
-        // Detail text next to pill
         dl.AddText(new Vector2(curX, midY - 8.0f), ImGui.GetColorU32(new Vector4(0.55f, 0.55f, 0.60f, 1.0f)), detailText);
 
         // Right side buttons
@@ -216,9 +212,9 @@ public class MainWindow : Window
         ImGui.PopStyleColor();
 
         // Shards / Extraction Counter Chip
-        rightX -= 120.0f;
+        rightX -= 124.0f;
         Vector2 chipMin = new(rightX, midY - 10.0f);
-        Vector2 chipMax = chipMin + new Vector2(112.0f, 20.0f);
+        Vector2 chipMax = chipMin + new Vector2(116.0f, 20.0f);
         dl.AddRectFilled(chipMin, chipMax, ImGui.GetColorU32(new Vector4(0.14f, 0.14f, 0.18f, 0.75f)), 10.0f);
         dl.AddRect(chipMin, chipMax, ImGui.GetColorU32(new Vector4(0.4f, 0.4f, 0.48f, 0.3f)), 10.0f);
         string countText = $"✦ {cfg.TotalNodesGathered}n / {cfg.TotalItemsGathered}i";
@@ -227,19 +223,18 @@ public class MainWindow : Window
 
     private void DrawNavRail(ImDrawListPtr dl, Vector2 pos, Vector2 size, Configuration cfg)
     {
-        // Vertical divider line
-        dl.AddLine(new Vector2(pos.X + size.X, pos.Y), new Vector2(pos.X + size.X, pos.Y + size.Y), ImGui.GetColorU32(new Vector4(0.25f, 0.25f, 0.30f, 0.4f)));
+        dl.AddLine(new Vector2(pos.X + size.X, pos.Y), new Vector2(pos.X + size.X, pos.Y + size.Y), ImGui.GetColorU32(new Vector4(0.22f, 0.22f, 0.28f, 0.45f)));
 
         float btnSize = 36.0f;
         float curY = pos.Y + 8.0f;
 
-        string[] tabLabels = { "⛏", "⚙", "📜" };
-        string[] tabTooltips = { "Gathering Dashboard", "Navigation & GP Settings", "Session Activity Log" };
+        string[] tabLabels = { "⛏", "⚙", "🔌", "📜", "ℹ" };
+        string[] tabTooltips = { "Gathering Dashboard", "Settings & GP Optimization", "Assistant Plugins & Ecosystem", "Session Activity Log", "About & Controls" };
 
         for (int i = 0; i < tabLabels.Length; i++)
         {
             bool isSelected = cfg.SelectedPage == i;
-            Vector4 btnCol = isSelected ? new Vector4(0.84f, 0.48f, 0.24f, 0.4f) : new Vector4(0.15f, 0.15f, 0.18f, 0.3f);
+            Vector4 btnCol = isSelected ? new Vector4(0.84f, 0.48f, 0.24f, 0.45f) : new Vector4(0.14f, 0.14f, 0.18f, 0.3f);
             ImGui.PushStyleColor(ImGuiCol.Button, btnCol);
 
             ImGui.SetCursorScreenPos(new Vector2(pos.X + 8.0f, curY));
@@ -272,7 +267,13 @@ public class MainWindow : Window
                 DrawSettingsPage(cfg, sm);
                 break;
             case 2:
+                DrawPluginsPage();
+                break;
+            case 3:
                 DrawLogPage();
+                break;
+            case 4:
+                DrawAboutPage();
                 break;
         }
 
@@ -282,8 +283,6 @@ public class MainWindow : Window
     private void DrawGrindPage(Configuration cfg, GatheringStateMachine sm)
     {
         var accent = cfg.AccentColor;
-
-        // Metric Tiles Row
         float availW = ImGui.GetContentRegionAvail().X;
         var cardSize = new Vector2((availW - 16.0f) / 3.0f, 58.0f);
 
@@ -428,6 +427,145 @@ public class MainWindow : Window
         if (dirty) cfg.Save();
     }
 
+    private void DrawPluginsPage()
+    {
+        ImGui.TextColored(new Vector4(0.95f, 0.95f, 0.98f, 1f), "Plugins");
+
+        bool vnavInstalled = IsPluginLoaded("vnavmesh");
+        bool hookInstalled = IsPluginLoaded("AutoHook");
+        bool textInstalled = IsPluginLoaded("TextAdvance");
+        bool pandoraInstalled = IsPluginLoaded("PandorasBox");
+        bool buddyInstalled = IsPluginLoaded("GatherBuddy");
+
+        bool allRequired = vnavInstalled;
+
+        if (allRequired)
+        {
+            ImGui.TextColored(new Vector4(0.25f, 0.85f, 0.45f, 1f), "All required plugins are installed and loaded.");
+        }
+        else
+        {
+            ImGui.TextColored(new Vector4(0.95f, 0.65f, 0.25f, 1f), "vnavmesh is required for 3D flight and pathfinding.");
+        }
+
+        ImGui.Spacing();
+
+        // 1. vnavmesh [REQUIRED]
+        DrawAssistantPluginCard(
+            "vnavmesh",
+            "REQUIRED",
+            new Vector4(0.55f, 0.35f, 0.85f, 1f),
+            "3D pathfinding and flight movement to cosmic gathering nodes and fishing spots.",
+            "https://puni.sh/api/repository/veyn",
+            vnavInstalled);
+
+        // 2. AutoHook [RECOMMENDED (FSH)]
+        DrawAssistantPluginCard(
+            "AutoHook",
+            "RECOMMENDED (FSH)",
+            new Vector4(0.35f, 0.55f, 0.85f, 1f),
+            "Auto-cast, hook presets, mooching, GP skills, cordials, and auto-gig spearfishing for Fisher.",
+            "https://puni.sh/api/repository/veyn",
+            hookInstalled);
+
+        // 3. TextAdvance [RECOMMENDED]
+        DrawAssistantPluginCard(
+            "TextAdvance",
+            "RECOMMENDED",
+            new Vector4(0.35f, 0.55f, 0.85f, 1f),
+            "Talk-skip during Cosmic Exploration NPC interactions, quest dialog, and mission turn-ins.",
+            "https://raw.githubusercontent.com/NightmareXIV/MyDalamudPlugins/raw/main/pluginmaster.json",
+            textInstalled);
+
+        // 4. PandorasBox [RECOMMENDED]
+        DrawAssistantPluginCard(
+            "PandorasBox",
+            "RECOMMENDED",
+            new Vector4(0.35f, 0.55f, 0.85f, 1f),
+            "Fast gathering node interaction, auto-mount, auto-sprint, and lifestyle automation.",
+            "https://puni.sh/api/repository/veyn",
+            pandoraInstalled);
+
+        // 5. GatherBuddy [RECOMMENDED]
+        DrawAssistantPluginCard(
+            "GatherBuddy",
+            "RECOMMENDED",
+            new Vector4(0.35f, 0.55f, 0.85f, 1f),
+            "Cosmic node discovery, weather forecasts, gathering window alerts, and spearfishing overlays.",
+            "https://raw.githubusercontent.com/Ottermandias/SeaOfStars/main/repo.json",
+            buddyInstalled);
+
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Spacing();
+
+        ImGui.TextDisabled("Install adds the plugin's source repository to Dalamud and queues an install. If one-click install fails\n(URL drift, network), right-click a plugin name to copy its repo URL and add it manually via /xlsettings -> Experimental -> Custom Plugin Repositories.");
+    }
+
+    private void DrawAssistantPluginCard(string name, string badge, Vector4 badgeColor, string description, string repoUrl, bool isInstalled)
+    {
+        float availW = ImGui.GetContentRegionAvail().X;
+        Vector2 cardSize = new(availW, 56.0f);
+        var cur = ImGui.GetCursorScreenPos();
+        var dl = ImGui.GetWindowDrawList();
+
+        // Card background
+        dl.AddRectFilled(cur, cur + cardSize, ImGui.GetColorU32(new Vector4(0.12f, 0.12f, 0.16f, 0.65f)), 6.0f);
+        dl.AddRect(cur, cur + cardSize, ImGui.GetColorU32(new Vector4(0.24f, 0.24f, 0.30f, 0.40f)), 6.0f);
+
+        // Left Icon Badge (circle with checkmark or dash)
+        Vector2 iconCenter = cur + new Vector2(24.0f, cardSize.Y * 0.5f);
+        if (isInstalled)
+        {
+            dl.AddCircleFilled(iconCenter, 11.0f, ImGui.GetColorU32(new Vector4(0.18f, 0.65f, 0.35f, 0.25f)), 32);
+            dl.AddCircle(iconCenter, 11.0f, ImGui.GetColorU32(new Vector4(0.25f, 0.85f, 0.45f, 0.85f)), 32, 1.5f);
+            dl.AddText(iconCenter - new Vector2(5f, 7f), ImGui.GetColorU32(new Vector4(0.25f, 0.85f, 0.45f, 1f)), "✓");
+        }
+        else
+        {
+            dl.AddCircleFilled(iconCenter, 11.0f, ImGui.GetColorU32(new Vector4(0.35f, 0.35f, 0.40f, 0.20f)), 32);
+            dl.AddCircle(iconCenter, 11.0f, ImGui.GetColorU32(new Vector4(0.6f, 0.6f, 0.65f, 0.6f)), 32, 1.5f);
+            dl.AddText(iconCenter - new Vector2(3f, 7f), ImGui.GetColorU32(new Vector4(0.6f, 0.6f, 0.65f, 1f)), "!");
+        }
+
+        // Plugin Name
+        float textX = cur.X + 46.0f;
+        dl.AddText(new Vector2(textX, cur.Y + 9.0f), ImGui.GetColorU32(new Vector4(0.92f, 0.92f, 0.96f, 1f)), name);
+
+        // Badge pill
+        float nameWidth = ImGui.CalcTextSize(name).X;
+        Vector2 badgePos = new(textX + nameWidth + 8.0f, cur.Y + 8.0f);
+        Vector2 badgeTextSize = ImGui.CalcTextSize(badge);
+        Vector2 badgePillSize = badgeTextSize + new Vector2(10.0f, 4.0f);
+
+        dl.AddRectFilled(badgePos, badgePos + badgePillSize, ImGui.GetColorU32(new Vector4(badgeColor.X, badgeColor.Y, badgeColor.Z, 0.22f)), 4.0f);
+        dl.AddRect(badgePos, badgePos + badgePillSize, ImGui.GetColorU32(new Vector4(badgeColor.X, badgeColor.Y, badgeColor.Z, 0.55f)), 4.0f);
+        dl.AddText(badgePos + new Vector2(5.0f, 2.0f), ImGui.GetColorU32(badgeColor), badge);
+
+        // Description
+        dl.AddText(new Vector2(textX, cur.Y + 30.0f), ImGui.GetColorU32(new Vector4(0.58f, 0.58f, 0.64f, 1f)), description);
+
+        // Right side Status
+        if (isInstalled)
+        {
+            string instLabel = "✓ Installed";
+            float instW = ImGui.CalcTextSize(instLabel).X;
+            dl.AddText(new Vector2(cur.X + cardSize.X - instW - 14.0f, cur.Y + cardSize.Y * 0.5f - 8.0f), ImGui.GetColorU32(new Vector4(0.25f, 0.85f, 0.45f, 1f)), instLabel);
+        }
+        else
+        {
+            ImGui.SetCursorScreenPos(new Vector2(cur.X + cardSize.X - 100.0f, cur.Y + 14.0f));
+            if (ImGui.Button($"Copy Repo##{name}", new Vector2(88, 26)))
+            {
+                ImGui.SetClipboardText(repoUrl);
+                Plugin.Chat.Print($"[Auto Cosmic Grind] Copied {name} repository URL to clipboard!");
+            }
+        }
+
+        ImGui.Dummy(cardSize);
+        ImGui.Spacing();
+    }
+
     private void DrawLogPage()
     {
         ImGui.TextDisabled("Recent Automation Events:");
@@ -441,39 +579,80 @@ public class MainWindow : Window
         ImGui.EndChild();
     }
 
+    private void DrawAboutPage()
+    {
+        ImGui.TextColored(Plugin.Config.AccentColor, "Auto Cosmic Grind (/acg)");
+        ImGui.TextDisabled("Autonomous Gathering & Lifestyle Loop for Dawntrail Cosmic Exploration");
+        ImGui.Separator();
+        ImGui.Spacing();
+
+        ImGui.BulletText("Chat Commands: /acg (toggle), /acg start, /acg stop, /acg status");
+        ImGui.BulletText("Compatible Disciples of the Land: Miner (MIN), Botanist (BTN), Fisher (FSH)");
+        ImGui.BulletText("Pathfinding: Powered by vnavmesh 3D navmesh and flight raycasting");
+        ImGui.BulletText("Fishing & Spearfishing: Seamlessly orchestrates with AutoHook");
+        ImGui.BulletText("Developed by The Last Onion Knight");
+    }
+
     private void DrawActionDock(ImDrawListPtr dl, Vector2 pos, Vector2 size, Configuration cfg, GatheringStateMachine sm)
     {
-        // Top divider for dock
-        dl.AddLine(pos, pos + new Vector2(size.X, 0), ImGui.GetColorU32(new Vector4(0.25f, 0.25f, 0.30f, 0.5f)));
+        dl.AddLine(pos, pos + new Vector2(size.X, 0), ImGui.GetColorU32(new Vector4(0.22f, 0.22f, 0.28f, 0.45f)));
 
-        float btnWidth = size.X - 24.0f;
-        float btnHeight = 36.0f;
-        ImGui.SetCursorScreenPos(new Vector2(pos.X + 12.0f, pos.Y + 7.0f));
+        float midY = pos.Y + size.Y * 0.5f;
 
-        if (cfg.IsRunning)
+        // Status Indicator Dot (Left)
+        Vector4 dotColor = cfg.IsRunning
+            ? (sm.CurrentState == BotState.Gathering ? new Vector4(0.2f, 0.9f, 0.4f, 1f) : new Vector4(0.3f, 0.7f, 1f, 1f))
+            : new Vector4(0.85f, 0.60f, 0.20f, 1f);
+
+        dl.AddCircleFilled(new Vector2(pos.X + 18.0f, midY), 4.5f, ImGui.GetColorU32(dotColor), 16);
+
+        // Status category & text
+        dl.AddText(new Vector2(pos.X + 30.0f, midY - 14.0f), ImGui.GetColorU32(new Vector4(0.55f, 0.55f, 0.60f, 1f)), "COSMIC GATHERING");
+        dl.AddText(new Vector2(pos.X + 30.0f, midY + 1.0f), ImGui.GetColorU32(new Vector4(0.88f, 0.88f, 0.92f, 1f)), sm.StatusMessage);
+
+        // Right side Play/Pause and Stop buttons
+        float rightX = pos.X + size.X - 16.0f;
+
+        // Stop Button (⏹)
+        rightX -= 34.0f;
+        ImGui.SetCursorScreenPos(new Vector2(rightX, midY - 14.0f));
+        ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.55f, 0.20f, 0.20f, 0.75f));
+        if (ImGui.Button("⏹##DockStop", new Vector2(30, 28)))
         {
-            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.72f, 0.22f, 0.22f, 0.88f));
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.88f, 0.30f, 0.30f, 0.95f));
-            if (ImGui.Button("⏸  PAUSE COSMIC GATHERING##DockHeroStop", new Vector2(btnWidth, btnHeight)))
-            {
-                cfg.IsRunning = false;
-                cfg.Save();
-                Plugin.Vnavmesh.Stop();
-                Plugin.Chat.Print("[Auto Cosmic Grind] Paused.");
-            }
-            ImGui.PopStyleColor(2);
+            cfg.IsRunning = false;
+            cfg.Save();
+            Plugin.Vnavmesh.Stop();
+            Plugin.Chat.Print("[Auto Cosmic Grind] Stopped.");
         }
-        else
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Stop gathering and halt movement");
+        ImGui.PopStyleColor();
+
+        // Pause / Play Button (⏸ / ▶)
+        rightX -= 36.0f;
+        ImGui.SetCursorScreenPos(new Vector2(rightX, midY - 14.0f));
+        string btnLabel = cfg.IsRunning ? "⏸##DockPause" : "▶##DockPlay";
+        Vector4 btnColor = cfg.IsRunning ? new Vector4(0.85f, 0.55f, 0.15f, 0.75f) : new Vector4(0.18f, 0.65f, 0.35f, 0.85f);
+        ImGui.PushStyleColor(ImGuiCol.Button, btnColor);
+        if (ImGui.Button(btnLabel, new Vector2(30, 28)))
         {
-            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.18f, 0.65f, 0.35f, 0.90f));
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.25f, 0.82f, 0.45f, 1.0f));
-            if (ImGui.Button("▶  START COSMIC GRIND##DockHeroStart", new Vector2(btnWidth, btnHeight)))
-            {
-                cfg.IsRunning = true;
-                cfg.Save();
-                Plugin.Chat.Print("[Auto Cosmic Grind] Started cosmic gathering loop.");
-            }
-            ImGui.PopStyleColor(2);
+            cfg.IsRunning = !cfg.IsRunning;
+            cfg.Save();
+            if (!cfg.IsRunning) Plugin.Vnavmesh.Stop();
+            Plugin.Chat.Print(cfg.IsRunning ? "[Auto Cosmic Grind] Running." : "[Auto Cosmic Grind] Paused.");
+        }
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip(cfg.IsRunning ? "Pause gathering" : "Resume gathering");
+        ImGui.PopStyleColor();
+    }
+
+    private static bool IsPluginLoaded(string internalName)
+    {
+        try
+        {
+            return Plugin.PluginInterface.InstalledPlugins.Any(p => p.InternalName.Equals(internalName, StringComparison.OrdinalIgnoreCase) && p.IsLoaded);
+        }
+        catch
+        {
+            return false;
         }
     }
 }
