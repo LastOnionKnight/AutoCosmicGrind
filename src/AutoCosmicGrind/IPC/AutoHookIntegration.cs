@@ -111,19 +111,13 @@ public class AutoHookIntegration
             catch { }
 
             // 4. Fallback chat commands: /ahon and /ahstart
-            if (Plugin.CommandManager.Commands.ContainsKey("/ahon"))
+            try
             {
                 Plugin.CommandManager.ProcessCommand("/ahon");
-                LogManager.Ipc("AutoHook", "Executed /ahon.");
-                anySuccess = true;
-            }
-
-            if (Plugin.CommandManager.Commands.ContainsKey("/ahstart"))
-            {
                 Plugin.CommandManager.ProcessCommand("/ahstart");
-                LogManager.Ipc("AutoHook", "Executed /ahstart.");
                 anySuccess = true;
             }
+            catch { }
 
             // 5. Pull up AutoHook UI if configured
             if (Plugin.Config.OpenAutoHookUiOnStart)
@@ -185,11 +179,12 @@ public class AutoHookIntegration
             }
             catch { }
 
-            // 2. Process command /ahoff (AutoHook's disable command, /ahstop does not exist)
-            if (Plugin.CommandManager.Commands.ContainsKey("/ahoff"))
+            // 2. Process command /ahoff (AutoHook's disable command)
+            try
             {
                 Plugin.CommandManager.ProcessCommand("/ahoff");
             }
+            catch { }
 
             // 3. Stand up / Quit fishing action 299
             var am = ActionManager.Instance();

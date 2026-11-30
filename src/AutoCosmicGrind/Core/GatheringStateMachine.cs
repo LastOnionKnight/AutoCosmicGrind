@@ -41,6 +41,7 @@ public class GatheringStateMachine
     private DateTime turningInStepTime = DateTime.UtcNow;
     private DateTime lastMissionInitiateAttemptTime = DateTime.MinValue;
     private bool wasFishing = false;
+    private DateTime lastAutoHookTriggerTime = DateTime.MinValue;
 
     public IGameObject? CurrentTargetNode => currentTargetNode;
 
@@ -170,7 +171,7 @@ public class GatheringStateMachine
             {
                 var mission = StellarMissionHandler.GetMissionInfo(activeId);
                 float dist = Vector3.Distance(playerPos, mission.FishingSpot);
-                if (dist > 3.0f)
+                if (dist > 4.0f)
                 {
                     StartNavigation(mission.FishingSpot, isFishing: true, mission.Name);
                     return;
@@ -179,7 +180,8 @@ public class GatheringStateMachine
                 {
                     // Already at fishing spot
                     Plugin.Vnavmesh.Stop();
-                    if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+                    if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
+                        Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
                     {
                         Dismount();
                         StatusMessage = "At fishing spot. Dismounting...";
@@ -475,7 +477,7 @@ public class GatheringStateMachine
         if (currentTargetNode == null)
         {
             float dist = Vector3.Distance(playerPos, currentDestination);
-            if (dist <= 4.0f)
+            if (dist <= 6.5f)
             {
                 Plugin.Vnavmesh.Stop();
                 if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
@@ -492,7 +494,7 @@ public class GatheringStateMachine
                 }
                 else
                 {
-                    TransitionTo(BotState.Idle, "Arrived at destination. Standing by.");
+                    TransitionTo(BotState.Scanning, "Arrived at destination. Rescanning...");
                 }
                 return;
             }
@@ -518,7 +520,7 @@ public class GatheringStateMachine
                 lastNavProgressTime = now;
             }
 
-            if (!Plugin.Vnavmesh.IsMoving && !Plugin.Vnavmesh.IsPathfinding && dist > 4.0f)
+            if (!Plugin.Vnavmesh.IsMoving && !Plugin.Vnavmesh.IsPathfinding && dist > 6.5f)
             {
                 Plugin.Vnavmesh.MoveTo(currentDestination, fly: Plugin.Config.AutoFly);
             }
@@ -657,10 +659,14 @@ public class GatheringStateMachine
                     return;
                 }
 
-                if (!isFishing && !isSpearfishing && (DateTime.UtcNow - stateEnteredTime).TotalSeconds > 2.5)
+                if (!isFishing && !isSpearfishing && (DateTime.UtcNow - stateEnteredTime).TotalSeconds > 2.0)
                 {
-                    var mission = StellarMissionHandler.GetMissionInfo(activeId);
-                    Plugin.AutoHook.StartAutoHook(mission.Name, mission.AutoHookPreset);
+                    if ((DateTime.UtcNow - lastAutoHookTriggerTime).TotalSeconds >= 3.0)
+                    {
+                        lastAutoHookTriggerTime = DateTime.UtcNow;
+                        var mission = StellarMissionHandler.GetMissionInfo(activeId);
+                        Plugin.AutoHook.StartAutoHook(mission.Name, mission.AutoHookPreset);
+                    }
                 }
                 return;
             }
@@ -771,6 +777,8 @@ public class GatheringStateMachine
             Plugin.Config.Save();
             Plugin.Chat.Print($"[Auto Cosmic Grind] Successfully turned in Stellar Mission #{activeId}! (Session Total: {Plugin.Config.TotalMissionsCompleted})");
             LogManager.Mission($"Turned in mission #{activeId} successfully.");
+            Plugin.StellarMissions.MissionCatchesThisRun = 0;
+            Plugin.StellarMissions.LastTrackedMissionId = 0;
         }
 
         // Reset report flag
@@ -840,6 +848,11 @@ public class GatheringStateMachine
             reportMissionTime = DateTime.MinValue;
             turningInStepTime = DateTime.UtcNow;
             Plugin.AutoHook.StopFishing();
+        }
+        if (newState == BotState.Gathering)
+        {
+            wasFishing = false;
+            lastAutoHookTriggerTime = DateTime.MinValue;
         }
         if (newState == BotState.Navigating)
         {

@@ -176,6 +176,22 @@ public class StellarMissionHandler
         if (KnownMissions.TryGetValue(missionId, out var info))
             return info;
 
+        var player = Plugin.Objects.LocalPlayer;
+        if (player != null && Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Fishing])
+        {
+            // Player is already actively fishing at the target hole
+            return new MissionInfo(
+                missionId,
+                $"Stellar Mission #{missionId}",
+                18,
+                100,
+                player.Position,
+                player.Position,
+                48083,
+                string.Empty
+            );
+        }
+
         // Dynamic fallback for any other Auxesia Fisher mission
         return new MissionInfo(
             missionId,
@@ -233,7 +249,12 @@ public class StellarMissionHandler
             var mgr = WKSManager.Instance();
             if (mgr == null) return false;
             var curId = mgr->State.CurrentMission.MissionUnitRowId;
-            if (curId == 0) return false;
+            if (curId == 0)
+            {
+                LastTrackedMissionId = 0;
+                MissionCatchesThisRun = 0;
+                return false;
+            }
 
             // Track mission ID changes
             if (curId != LastTrackedMissionId)

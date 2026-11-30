@@ -86,7 +86,8 @@ public class MechaOpsHandler
 
         // 1. Mission Commence Confirmation: "Commence selected mission?"
         if (!string.IsNullOrWhiteSpace(prompt) &&
-            prompt.Contains("Commence selected mission", StringComparison.OrdinalIgnoreCase))
+            (prompt.Contains("Commence selected mission", StringComparison.OrdinalIgnoreCase) ||
+             prompt.Contains("Commence", StringComparison.OrdinalIgnoreCase)))
         {
             lastActionTime = now;
             LogManager.Mission("Auto-confirming 'Commence selected mission?' dialog.");
