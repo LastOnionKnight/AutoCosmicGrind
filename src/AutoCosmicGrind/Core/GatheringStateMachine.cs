@@ -255,11 +255,14 @@ public class GatheringStateMachine
         // 2. If no mission is active: check if cosmic research is capped or next mission should be accepted
         if (activeId == 0)
         {
-            var baseSpot = StellarMissionHandler.AuxesiaBaseSpot;
-            float distToBase = Vector3.Distance(playerPos, baseSpot);
+            // If a mission was recently initiated (within 4 seconds), wait for it to activate in memory
+            if ((DateTime.UtcNow - lastMissionInitiateAttemptTime).TotalSeconds < 4.0)
+            {
+                StatusMessage = "Stellar Mission initiating... waiting for activation.";
+                return;
+            }
 
             // Check if Cosmic Research analytical datasets are capped!
-            // "Report is where to turn in unless we're reporting that our cosmic research is capped"
             int classIdx = CosmicResearchTracker.GetClassIndexForJobId(player.ClassJob.RowId);
             var researchProg = CosmicResearchTracker.GetProgress(classIdx);
             if (researchProg.IsCompleted)
@@ -268,28 +271,7 @@ public class GatheringStateMachine
                 return;
             }
 
-            // If user explicitly configured return to base
-            if (Plugin.Config.ReturnToBaseAfterTurnIn && distToBase > 12.0f)
-            {
-                if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Fishing])
-                {
-                    Plugin.AutoHook.StopFishing();
-                }
-
-                StartNavigation(baseSpot, isFishing: false, "Stellar Mission Counter");
-                return;
-            }
-
-            // At or near Base Counter: ensure dismounted on foot before interacting
-            if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
-                Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
-            {
-                Dismount();
-                StatusMessage = "Arrived at base. Dismounting on foot...";
-                return;
-            }
-
-            // Safely on foot: auto-open or initiate recommended Stellar Mission
+            // Stay in the field! Auto-open or initiate recommended Stellar Mission in-place
             if (Plugin.Config.AutoAcceptMissions)
             {
                 var now = DateTime.UtcNow;
@@ -308,20 +290,22 @@ public class GatheringStateMachine
                         lastMissionInitiateAttemptTime = now;
                         LogManager.Mission($"Requesting initiation of Stellar Mission #{missionToStart}...");
                         Plugin.StellarMissions.InitiateMission(missionToStart);
-                        TransitionTo(BotState.Scanning, $"Initiated recommended Stellar Mission #{missionToStart}.");
+                        StatusMessage = $"Initiating Stellar Mission #{missionToStart}...";
                         return;
                     }
                     else
                     {
                         lastMissionInitiateAttemptTime = now;
                         Plugin.StellarMissions.OpenMissionMenu();
+                        StatusMessage = "Opening Stellar Mission menu...";
+                        return;
                     }
                 }
             }
 
             if (player.ClassJob.RowId == 18)
             {
-                StatusMessage = "Fisher ready at Base Counter. Accept a Stellar Mission to begin pathing.";
+                StatusMessage = "Fisher ready in field. Accept a Stellar Mission to begin.";
                 return;
             }
         }
@@ -431,6 +415,9 @@ public class GatheringStateMachine
         var player = Plugin.Objects.LocalPlayer;
         if (player == null) return;
 
+        // Immediately stop any existing pathfinding/navigation to prevent queue collision
+        Plugin.Vnavmesh.Stop();
+
         currentDestination = destination;
         isNavigatingToFishingSpot = isFishing;
         lastNavPosition = player.Position;
@@ -473,10 +460,23 @@ public class GatheringStateMachine
         if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
             Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
         {
+            // If active mission is fisher, ensure destination is current mission's fishing spot!
+            if (player.ClassJob.RowId == 18)
+            {
+                var curId = Plugin.StellarMissions.ActiveMissionId;
+                if (curId != 0)
+                {
+                    var m = StellarMissionHandler.GetMissionInfo(curId);
+                    currentDestination = m.FishingSpot;
+                    isNavigatingToFishingSpot = true;
+                }
+            }
+
             float dist = Vector3.Distance(player.Position, currentDestination);
             Plugin.Log.Info($"[Auto Cosmic Grind] Mount confirmed! Initiating ground navigation to ({currentDestination.X:F1}, {currentDestination.Y:F1}, {currentDestination.Z:F1}) ({dist:F1}m)...");
             LogManager.State($"[Navigating] Pathing to destination ({dist:F1}m)");
             lastMoveInitiateTime = DateTime.UtcNow;
+            Plugin.Vnavmesh.Stop();
             Plugin.Vnavmesh.MoveTo(currentDestination, fly: false);
             TransitionTo(BotState.Navigating, $"Pathing to destination ({dist:F1}m)");
             return;
@@ -994,13 +994,6 @@ public class GatheringStateMachine
             Plugin.Chat.Print("[Auto Cosmic Grind] Cosmic Research analytical datasets capped! Proceeding to headquarters for debriefing...");
             LogManager.Mission("Cosmic Research analytical datasets capped! Heading to headquarters for debriefing with Researchingway.");
             TransitionTo(BotState.DebriefingResearch, "Cosmic Research capped! Proceeding to headquarters for debriefing...");
-            return;
-        }
-
-        // Only return to base if user explicitly enabled it
-        if (Plugin.Config.ReturnToBaseAfterTurnIn)
-        {
-            StartNavigation(StellarMissionHandler.AuxesiaBaseSpot, isFishing: false, "Base Counter");
             return;
         }
 
