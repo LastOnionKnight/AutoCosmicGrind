@@ -322,6 +322,11 @@ public class MainWindow : Window
     {
         var accent = cfg.AccentColor;
         float availW = ImGui.GetContentRegionAvail().X;
+
+        // Tribal Lifecycle Status Strip (Accept -> Fly -> Gather -> Turn In -> Next)
+        DrawTribalLifecycleStrip(sm.CurrentState, availW);
+        ImGui.Spacing();
+
         var cardSize = new Vector2((availW - 16.0f) / 3.0f, 58.0f);
 
         MetricTile.Draw("Nodes Farmed", cfg.TotalNodesGathered.ToString(), "Session Total", cardSize, accent);
@@ -406,8 +411,12 @@ public class MainWindow : Window
         var accent = cfg.AccentColor;
         float availW = ImGui.GetContentRegionAvail().X;
 
-        ImGui.TextColored(accent, "Stellar Missions & Autonomous Turn-In");
+        ImGui.TextColored(accent, "Tribal-Style Autonomous Loop (Dawntrail Cosmic Exploration)");
         ImGui.Separator();
+        ImGui.Spacing();
+
+        // 1. Visual Lifecycle Pipeline (Accept -> Fly -> Gather -> Turn In -> Next)
+        DrawTribalLifecycleStrip(sm.CurrentState, availW);
         ImGui.Spacing();
 
         // Active Mission Overview Card
@@ -426,19 +435,27 @@ public class MainWindow : Window
         if (activeId != 0)
         {
             dl.AddText(cur + new Vector2(10, 28), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 1f)), $"✦ {mName} (ID: {activeId})");
-            dl.AddText(cur + new Vector2(10, 48), ImGui.GetColorU32(new Vector4(0.85f, 0.75f, 0.45f, 1f)), $"Current Score: {score}  |  Loop State: {sm.CurrentState}");
+            dl.AddText(cur + new Vector2(10, 48), ImGui.GetColorU32(new Vector4(0.85f, 0.75f, 0.45f, 1f)), $"Current Score: {score}  |  Loop State: {sm.CurrentState}  |  Completed: {cfg.TotalMissionsCompleted}");
             dl.AddText(cur + new Vector2(10, 68), ImGui.GetColorU32(new Vector4(0.6f, 0.75f, 0.9f, 1f)), $"Status: {sm.StatusMessage}");
         }
         else
         {
-            dl.AddText(cur + new Vector2(10, 30), ImGui.GetColorU32(new Vector4(0.7f, 0.7f, 0.75f, 1f)), "No active Stellar Mission. Open Stellar Missions counter or click Initiate below.");
+            dl.AddText(cur + new Vector2(10, 30), ImGui.GetColorU32(new Vector4(0.7f, 0.7f, 0.75f, 1f)), $"No active Stellar Mission. Total Surveys Completed: {cfg.TotalMissionsCompleted}");
             dl.AddText(cur + new Vector2(10, 52), ImGui.GetColorU32(new Vector4(0.5f, 0.5f, 0.55f, 1f)), "Auto Cosmic Grind automatically paths to the objective upon accepting any mission.");
         }
         ImGui.Dummy(cardSize);
 
         ImGui.Spacing();
-        ImGui.TextColored(accent, "Autonomous Mission Lifecycle");
+        ImGui.TextColored(accent, "Tribal Daily Automation Parameters");
         ImGui.Separator();
+
+        bool continuous = cfg.ContinuousLoop;
+        if (ImGui.Checkbox("Continuous Autonomous Loop (Auto-Accept -> Fly -> Gather -> Turn In -> Next)", ref continuous))
+        {
+            cfg.ContinuousLoop = continuous;
+            dirty = true;
+        }
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Runs back-to-back missions continuously like an allied society beast tribe daily loop.");
 
         bool autoAccept = cfg.AutoAcceptMissions;
         if (ImGui.Checkbox("Auto-Accept Missions when Counter is Open", ref autoAccept))
@@ -446,7 +463,6 @@ public class MainWindow : Window
             cfg.AutoAcceptMissions = autoAccept;
             dirty = true;
         }
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Automatically initiates selected Stellar Mission when standing at the mission counter.");
 
         bool autoTurnin = cfg.AutoTurnInMission;
         if (ImGui.Checkbox("Auto-Turn In upon Completion (ReportMission)", ref autoTurnin))
@@ -454,7 +470,6 @@ public class MainWindow : Window
             cfg.AutoTurnInMission = autoTurnin;
             dirty = true;
         }
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Automatically completes and reports the mission as soon as objectives or score are achieved.");
 
         bool returnBase = cfg.ReturnToBaseAfterTurnIn;
         if (ImGui.Checkbox("Return to Base Mission Counter after Turn-In", ref returnBase))
@@ -462,7 +477,29 @@ public class MainWindow : Window
             cfg.ReturnToBaseAfterTurnIn = returnBase;
             dirty = true;
         }
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Routes player back to the Stellar Mission counter via vnavmesh after turning in.");
+
+        int maxMissions = cfg.MaxMissionsToRun;
+        if (ImGui.SliderInt("Mission Session Limit (0 = Infinite)", ref maxMissions, 0, 50))
+        {
+            cfg.MaxMissionsToRun = maxMissions;
+            dirty = true;
+        }
+
+        ImGui.Spacing();
+        ImGui.TextColored(accent, "Mission Tier Priorities");
+        ImGui.Separator();
+
+        bool priA = cfg.PriorityClassA;
+        if (ImGui.Checkbox("Class A (Lv. 100)##priA", ref priA)) { cfg.PriorityClassA = priA; dirty = true; }
+        ImGui.SameLine(160);
+        bool priB = cfg.PriorityClassB;
+        if (ImGui.Checkbox("Class B (Lv. 90)##priB", ref priB)) { cfg.PriorityClassB = priB; dirty = true; }
+        ImGui.SameLine(320);
+        bool priC = cfg.PriorityClassC;
+        if (ImGui.Checkbox("Class C (Lv. 50)##priC", ref priC)) { cfg.PriorityClassC = priC; dirty = true; }
+        ImGui.SameLine(480);
+        bool priD = cfg.PriorityClassD;
+        if (ImGui.Checkbox("Class D (Lv. 10)##priD", ref priD)) { cfg.PriorityClassD = priD; dirty = true; }
 
         ImGui.Spacing();
         ImGui.TextColored(accent, "Manual Mission Controls");
@@ -489,6 +526,43 @@ public class MainWindow : Window
         }
 
         if (dirty) cfg.Save();
+    }
+
+    private void DrawTribalLifecycleStrip(BotState state, float width)
+    {
+        string[] steps = { "1. ACCEPT", "2. FLY TO DEST", "3. GATHER / FISH", "4. TURN IN", "5. NEXT" };
+        int activeStep = state switch
+        {
+            BotState.Scanning or BotState.Idle => 0,
+            BotState.Navigating => 1,
+            BotState.Interacting or BotState.Gathering => 2,
+            BotState.TurningIn or BotState.ReturningToBase => 3,
+            BotState.PostGatherDelay => 4,
+            _ => -1
+        };
+
+        float pillW = (width - 24.0f) / 5.0f;
+        float h = 26.0f;
+        var startPos = ImGui.GetCursorScreenPos();
+        var dl = ImGui.GetWindowDrawList();
+
+        for (int i = 0; i < steps.Length; i++)
+        {
+            Vector2 pMin = startPos + new Vector2(i * (pillW + 6.0f), 0);
+            Vector2 pMax = pMin + new Vector2(pillW, h);
+
+            bool isActive = i == activeStep;
+            uint bgCol = isActive ? ImGui.GetColorU32(new Vector4(0.20f, 0.70f, 0.40f, 0.35f)) : ImGui.GetColorU32(new Vector4(0.12f, 0.12f, 0.16f, 0.50f));
+            uint borderCol = isActive ? ImGui.GetColorU32(new Vector4(0.30f, 0.90f, 0.50f, 0.90f)) : ImGui.GetColorU32(new Vector4(0.25f, 0.25f, 0.30f, 0.35f));
+            uint textCol = isActive ? ImGui.GetColorU32(new Vector4(0.40f, 1.0f, 0.60f, 1f)) : ImGui.GetColorU32(new Vector4(0.55f, 0.55f, 0.60f, 0.8f));
+
+            dl.AddRectFilled(pMin, pMax, bgCol, 4.0f);
+            dl.AddRect(pMin, pMax, borderCol, 4.0f);
+
+            var sz = ImGui.CalcTextSize(steps[i]);
+            dl.AddText(pMin + new Vector2((pillW - sz.X) * 0.5f, (h - sz.Y) * 0.5f), textCol, steps[i]);
+        }
+        ImGui.Dummy(new Vector2(width, h));
     }
 
     private void DrawSettingsPage(Configuration cfg, GatheringStateMachine sm)

@@ -177,11 +177,18 @@ public class GatheringStateMachine
         }
 
         // 2. If no mission is active: check if WKSMission addon is open to auto-initiate
-        if (activeId == 0 && Plugin.StellarMissions.IsWKSMissionAddonOpen && Plugin.Config.AutoAcceptMissions)
+        if (activeId == 0 && Plugin.Config.AutoAcceptMissions)
         {
-            Plugin.StellarMissions.InitiateMission(1663); // Emerald Springs
-            TransitionTo(BotState.Scanning, "Initiated Emerald Springs Specimen Survey.");
-            return;
+            if (Plugin.StellarMissions.IsWKSMissionAddonOpen)
+            {
+                Plugin.StellarMissions.InitiateMission(1663); // Emerald Springs
+                TransitionTo(BotState.Scanning, "Initiated Emerald Springs Specimen Survey.");
+                return;
+            }
+            else
+            {
+                Plugin.StellarMissions.OpenMissionMenu();
+            }
         }
 
         // 3. Fallback for Fisher if already fishing
@@ -434,10 +441,21 @@ public class GatheringStateMachine
         {
             lastTurnedInMission = activeId;
             Plugin.StellarMissions.ReportMission();
+            Plugin.Config.TotalMissionsCompleted++;
             Plugin.Config.TotalNodesGathered++;
             Plugin.Config.TotalItemsGathered++;
             Plugin.Config.Save();
-            Plugin.Chat.Print($"[Auto Cosmic Grind] Successfully turned in Stellar Mission #{activeId}!");
+            Plugin.Chat.Print($"[Auto Cosmic Grind] Successfully turned in Stellar Mission #{activeId}! (Session Total: {Plugin.Config.TotalMissionsCompleted})");
+        }
+
+        // Quota check
+        if (Plugin.Config.MaxMissionsToRun > 0 && Plugin.Config.TotalMissionsCompleted >= Plugin.Config.MaxMissionsToRun)
+        {
+            TransitionTo(BotState.Disabled, $"Target mission quota reached ({Plugin.Config.TotalMissionsCompleted}).");
+            Plugin.Config.IsRunning = false;
+            Plugin.Config.Save();
+            Plugin.Chat.Print("[Auto Cosmic Grind] Target mission quota reached. Stopping automation loop.");
+            return;
         }
 
         if (Plugin.Config.ReturnToBaseAfterTurnIn)
@@ -457,7 +475,14 @@ public class GatheringStateMachine
             }
         }
 
-        TransitionTo(BotState.PostGatherDelay, "Mission turned in successfully.");
+        if (Plugin.Config.ContinuousLoop)
+        {
+            TransitionTo(BotState.PostGatherDelay, "Mission turned in. Preparing next mission...");
+        }
+        else
+        {
+            TransitionTo(BotState.PostGatherDelay, "Mission turned in successfully.");
+        }
     }
 
     private void ProcessReturningToBase(Vector3 playerPos)
@@ -466,7 +491,14 @@ public class GatheringStateMachine
         if (dist <= 6.0f)
         {
             Plugin.Vnavmesh.Stop();
-            TransitionTo(BotState.Idle, "Returned to Stellar Mission counter. Ready for next mission.");
+            if (Plugin.Config.ContinuousLoop)
+            {
+                TransitionTo(BotState.Scanning, "Returned to Mission Counter. Grabbing next mission...");
+            }
+            else
+            {
+                TransitionTo(BotState.Idle, "Returned to Stellar Mission counter. Ready for next mission.");
+            }
             return;
         }
 

@@ -150,6 +150,22 @@ public class StellarMissionHandler
         return false;
     }
 
+    public unsafe void OpenMissionMenu()
+    {
+        try
+        {
+            var agent = FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentWKSMission.Instance();
+            if (agent != null)
+            {
+                agent->Show();
+            }
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, "Failed to open WKSMission agent.");
+        }
+    }
+
     public unsafe void FacePosition(Vector3 targetPos)
     {
         try

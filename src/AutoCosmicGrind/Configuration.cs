@@ -12,7 +12,21 @@ public class Configuration : IPluginConfiguration
     // Master automation switch
     public bool IsRunning { get; set; } = false;
 
-    // Gathering parameters
+    // Tribal-Style Autonomous Loop
+    public bool ContinuousLoop { get; set; } = true;
+    public bool AutoAcceptMissions { get; set; } = true;
+    public bool AutoTurnInMission { get; set; } = true;
+    public bool ReturnToBaseAfterTurnIn { get; set; } = true;
+    public int MaxMissionsToRun { get; set; } = 0; // 0 = unlimited
+    public int TargetScorePerMission { get; set; } = 1;
+
+    // Mission Tier Priorities
+    public bool PriorityClassA { get; set; } = true; // Lv 100
+    public bool PriorityClassB { get; set; } = true; // Lv 90
+    public bool PriorityClassC { get; set; } = false; // Lv 50
+    public bool PriorityClassD { get; set; } = false; // Lv 10
+
+    // Gathering & Pathfinding Parameters
     public string TargetItemFilter { get; set; } = string.Empty;
     public int MinGpForYield { get; set; } = 400;
     public bool UseYieldSkills { get; set; } = true;
@@ -24,11 +38,6 @@ public class Configuration : IPluginConfiguration
     public bool AutoExtractMateria { get; set; } = true;
     public bool StopOnInventoryFull { get; set; } = true;
 
-    // Stellar Missions Automation
-    public bool AutoTurnInMission { get; set; } = true;
-    public bool ReturnToBaseAfterTurnIn { get; set; } = true;
-    public bool AutoAcceptMissions { get; set; } = true;
-
     // AutoHook / Fisher Integration
     public bool EnableAutoHookIntegration { get; set; } = true;
     public bool AutoFishMode { get; set; } = true;
@@ -36,6 +45,7 @@ public class Configuration : IPluginConfiguration
     // Telemetry / Session Stats
     public int TotalNodesGathered { get; set; } = 0;
     public int TotalItemsGathered { get; set; } = 0;
+    public int TotalMissionsCompleted { get; set; } = 0;
 
     // UI
     public bool IsCompact { get; set; } = false; // Default to full expanded dashboard
