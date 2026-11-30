@@ -20,8 +20,9 @@ public record MissionInfo(
 
 public class StellarMissionHandler
 {
-    // Auxesia Central Mission Counter / Base coordinates
-    public static readonly Vector3 FallbackBaseSpot = new(-145.0f, 57.0f, 430.0f);
+    // Auxesia Central Mission Counter / Base coordinates (Phasingway / Researchingway / Alerot)
+    public static readonly Vector3 FallbackBaseSpot = new(291.0f, 206.2f, 402.6f);
+    private static Vector3 cachedBaseSpot = FallbackBaseSpot;
 
     public static Vector3 AuxesiaBaseSpot
     {
@@ -39,11 +40,12 @@ public class StellarMissionHandler
                         name.Contains("Researchingway", StringComparison.OrdinalIgnoreCase) ||
                         name.Contains("Alerot", StringComparison.OrdinalIgnoreCase))
                     {
+                        cachedBaseSpot = obj.Position;
                         return obj.Position;
                     }
                 }
             }
-            return FallbackBaseSpot;
+            return cachedBaseSpot;
         }
     }
 

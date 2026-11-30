@@ -350,6 +350,7 @@ public class GatheringStateMachine
 
         // Move immediately if already mounted or close by
         Plugin.Log.Info($"[Auto Cosmic Grind] Moving to {targetName} ({destination.X:F1}, {destination.Y:F1}, {destination.Z:F1}), distance: {dist:F1}m, fly: {Plugin.Config.AutoFly}");
+        lastMoveInitiateTime = DateTime.UtcNow;
         if (Plugin.Vnavmesh.MoveTo(destination, fly: Plugin.Config.AutoFly))
         {
             TransitionTo(BotState.Navigating, $"Pathing to {targetName} ({dist:F1}m)");
@@ -431,18 +432,29 @@ public class GatheringStateMachine
             {
                 if (Plugin.StellarMissions.IsActiveMissionComplete)
                 {
-                    Plugin.Vnavmesh.Stop();
-                    TransitionTo(BotState.TurningIn, "Mission objective already complete. Turning in...");
-                    return;
-                }
+                    // Mission is complete! We MUST be heading to the Base Counter to turn it in.
+                    // If we were still pathing towards a fishing spot, redirect towards the base counter now.
+                    if (isNavigatingToFishingSpot)
+                    {
+                        Plugin.Log.Info("[Auto Cosmic Grind] Mission complete while pathing to spot. Rerouting to Base Counter...");
+                        StartNavigation(StellarMissionHandler.AuxesiaBaseSpot, isFishing: false, "Stellar Mission Counter");
+                        return;
+                    }
 
-                var mission = StellarMissionHandler.GetMissionInfo(curMissionId);
-                // If we were pathing elsewhere (e.g. to base or an old spot), reroute immediately!
-                if (!isNavigatingToFishingSpot || Vector3.Distance(currentDestination, mission.FishingSpot) > 5.0f)
+                    // If we are already heading to the base counter (!isNavigatingToFishingSpot), DO NOT STOP!
+                    // Let navigation proceed normally. When we arrive at the counter (handled in Section 2 below),
+                    // it will safely dismount and transition to BotState.TurningIn.
+                }
+                else
                 {
-                    Plugin.Log.Info($"[Auto Cosmic Grind] Active mission detected (#{curMissionId}: {mission.Name}). Rerouting to fishing waters ({mission.FishingSpot.X:F1}, {mission.FishingSpot.Y:F1}, {mission.FishingSpot.Z:F1})...");
-                    StartNavigation(mission.FishingSpot, isFishing: true, mission.Name);
-                    return;
+                    var mission = StellarMissionHandler.GetMissionInfo(curMissionId);
+                    // If we were pathing elsewhere (e.g. to base or an old spot), reroute immediately!
+                    if (!isNavigatingToFishingSpot || Vector3.Distance(currentDestination, mission.FishingSpot) > 5.0f)
+                    {
+                        Plugin.Log.Info($"[Auto Cosmic Grind] Active mission detected (#{curMissionId}: {mission.Name}). Rerouting to fishing waters ({mission.FishingSpot.X:F1}, {mission.FishingSpot.Y:F1}, {mission.FishingSpot.Z:F1})...");
+                        StartNavigation(mission.FishingSpot, isFishing: true, mission.Name);
+                        return;
+                    }
                 }
             }
             else if (isNavigatingToFishingSpot)
@@ -819,8 +831,8 @@ public class GatheringStateMachine
                 return;
             }
 
-            // Wait 800ms after reporting for game to process
-            if ((now - reportMissionTime).TotalMilliseconds < 800)
+            // Wait up to 3 seconds for game server to process turn-in and clear ActiveMissionId
+            if (Plugin.StellarMissions.ActiveMissionId != 0 && (now - reportMissionTime).TotalSeconds < 3.0)
             {
                 StatusMessage = "Finalizing mission turn-in...";
                 return;

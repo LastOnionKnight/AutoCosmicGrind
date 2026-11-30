@@ -3,10 +3,10 @@
   <PropertyGroup>
     <AssemblyName>AutoCosmicGrind</AssemblyName>
     <RootNamespace>AutoCosmicGrind</RootNamespace>
-    <Version>1.0.0.16</Version>
-    <AssemblyVersion>1.0.0.16</AssemblyVersion>
-    <FileVersion>1.0.0.16</FileVersion>
-    <InformationalVersion>1.0.0.16</InformationalVersion>
+    <Version>1.0.0.17</Version>
+    <AssemblyVersion>1.0.0.17</AssemblyVersion>
+    <FileVersion>1.0.0.17</FileVersion>
+    <InformationalVersion>1.0.0.17</InformationalVersion>
     <Author>The Last Onion Knight</Author>
     <Name>Auto Cosmic Grind</Name>
     <Punchline>Autonomous Gathering &amp; Lifestyle Loop for Cosmic Exploration.</Punchline>
