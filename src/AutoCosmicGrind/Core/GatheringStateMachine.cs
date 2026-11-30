@@ -109,11 +109,19 @@ public class GatheringStateMachine
             return;
         }
 
-        // Job check: Miner (16), Botanist (17), or Fisher (18)
-        var jobId = player.ClassJob.RowId;
-        if (jobId != 16 && jobId != 17 && jobId != 18)
+        // Zone transition and state safety checks
+        if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] ||
+            Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.OccupiedInCutSceneEvent] ||
+            Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.LoggingOut])
         {
-            TransitionTo(BotState.Idle, $"Equip Miner, Botanist, or Fisher (Current Job ID: {jobId})");
+            return;
+        }
+
+        // Job check: Crafters (8-15: CRP..CUL) or Gatherers (16-18: MIN, BTN, FSH)
+        var jobId = player.ClassJob.RowId;
+        if (jobId < 8 || jobId > 18)
+        {
+            TransitionTo(BotState.Idle, $"Equip a Crafter or Gatherer (Current Job ID: {jobId})");
             return;
         }
 
@@ -223,7 +231,7 @@ public class GatheringStateMachine
             {
                 var mission = StellarMissionHandler.GetMissionInfo(activeId);
                 float dist = Vector3.Distance(playerPos, mission.FishingSpot);
-                bool nearPond = dist <= 18.0f || StellarMissionHandler.TryGetNearbyPond(playerPos, out _);
+                bool nearPond = dist <= 18.0f;
                 if (!nearPond)
                 {
                     StartNavigation(mission.FishingSpot, isFishing: true, mission.Name);
@@ -273,7 +281,15 @@ public class GatheringStateMachine
             }
             else // Crafters (CRP 8, BSM 9, ARM 10, GSM 11, LTW 12, WVR 13, ALC 14, CUL 15)
             {
-                ushort recipeId = StellarMissionHandler.GetRecipeForMission(activeId);
+                var mission = StellarMissionHandler.GetMissionInfo(activeId);
+                float distToBase = Vector3.Distance(playerPos, mission.FishingSpot);
+                if (distToBase > 35.0f)
+                {
+                    StartNavigation(mission.FishingSpot, isFishing: false, $"{mission.Name} (Base Camp)");
+                    return;
+                }
+
+                ushort recipeId = StellarMissionHandler.GetRecipeForMission(activeId, (byte)player.ClassJob.RowId);
                 if (recipeId != 0)
                 {
                     Plugin.Vnavmesh.Stop();
@@ -289,6 +305,10 @@ public class GatheringStateMachine
                     Plugin.Artisan.CraftItem(recipeId, 1);
                     TransitionTo(BotState.Crafting, $"Synthesizing {Plugin.StellarMissions.ActiveMissionName} via Artisan...");
                     return;
+                }
+                else
+                {
+                    StatusMessage = $"Awaiting synthesis for {Plugin.StellarMissions.ActiveMissionName}...";
                 }
             }
         }
@@ -320,19 +340,19 @@ public class GatheringStateMachine
                 {
                     if (Plugin.StellarMissions.IsWKSMissionAddonOpen)
                     {
-                        ushort missionToStart = 1657; // Default to Novice Class C
-                        if (Plugin.Config.AutoSelectBestRelicMission)
+                        int targetClassIdx = Plugin.Config.AutoSelectBestRelicMission 
+                            ? Plugin.Config.SelectedResearchClass 
+                            : CosmicResearchTracker.GetClassIndexForJobId(player.ClassJob.RowId);
+
+                        var prog = CosmicResearchTracker.GetProgress(targetClassIdx);
+                        if (player.ClassJob.RowId != prog.ClassInfo.JobId)
                         {
-                            var prog = CosmicResearchTracker.GetProgress(Plugin.Config.SelectedResearchClass);
-                            // Auto-switch to selected class if player is on a different class! (ADT style)
-                            if (player.ClassJob.RowId != prog.ClassInfo.JobId)
-                            {
-                                JobSwitcher.SwitchToJob((byte)prog.ClassInfo.JobId);
-                            }
-                            var rec = CosmicResearchTracker.GetRecommendedMission(prog);
-                            if (rec != null)
-                                missionToStart = rec.MissionId;
+                            JobSwitcher.SwitchToJob((byte)prog.ClassInfo.JobId);
                         }
+
+                        var rec = CosmicResearchTracker.GetRecommendedMission(prog);
+                        ushort missionToStart = rec?.MissionId ?? CosmicResearchTracker.FindBestMissionId(prog.ClassInfo, prog.CurrentStage, 0);
+                        if (missionToStart == 0) missionToStart = 1657; // Fallback only if no Lumina row matches
                         lastMissionInitiateAttemptTime = now;
                         LogManager.Mission($"Requesting initiation of Stellar Mission #{missionToStart}...");
                         Plugin.StellarMissions.InitiateMission(missionToStart);
@@ -631,7 +651,7 @@ public class GatheringStateMachine
         if (isNavigatingToFishingSpot)
         {
             float dist = Vector3.Distance(playerPos, currentDestination);
-            bool nearPond = dist <= 18.0f || StellarMissionHandler.TryGetNearbyPond(playerPos, out _);
+            bool nearPond = dist <= 18.0f;
             if (nearPond)
             {
                 Plugin.Vnavmesh.Stop();

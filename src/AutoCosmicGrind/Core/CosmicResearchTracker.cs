@@ -267,28 +267,74 @@ public static class CosmicResearchTracker
         }
         else if (progress.ClassInfo.IsCrafter) // CRP, BSM, ARM, GSM, LTW, WVR, ALC, CUL
         {
-            ushort baseId = (ushort)((progress.ClassInfo.Index * 45) + 1);
-
-            if (progress.CurrentStage <= 8)
+            ushort mId = FindBestMissionId(progress.ClassInfo, progress.CurrentStage, neededDataset?.Index ?? 0);
+            if (mId != 0)
             {
-                ushort offset = (ushort)(neededDataset?.Index == 0 ? 0 : 6);
-                ushort mId = (ushort)(baseId + offset);
-                return CreateRecommendation(mId, dsName, remaining, $"{progress.ClassInfo.Name} Fieldwork Provision", "Novice synthesis mission.");
-            }
-            else if (progress.CurrentStage <= 16)
-            {
-                ushort mId = (ushort)(baseId + 13);
-                return CreateRecommendation(mId, dsName, remaining, $"{progress.ClassInfo.Name} Technical Testing", "Apprentice Class B synthesis mission.");
-            }
-            else
-            {
-                ushort offset = (ushort)(neededDataset?.Index >= 2 ? 26 : 21);
-                ushort mId = (ushort)(baseId + offset);
-                return CreateRecommendation(mId, dsName, remaining, $"High-grade {progress.ClassInfo.Name} Production", "Expert Class A / EX synthesis mission.");
+                return CreateRecommendation(mId, dsName, remaining, $"{progress.ClassInfo.Name} Fieldwork Provision", "Autonomous synthesis mission.");
             }
         }
 
+        // Global fallback for any class
+        ushort fallbackId = FindBestMissionId(progress.ClassInfo, progress.CurrentStage, neededDataset?.Index ?? 0);
+        if (fallbackId != 0)
+        {
+            return CreateRecommendation(fallbackId, dsName, remaining, $"{progress.ClassInfo.Name} Relic Operation", "Optimal progression mission.");
+        }
+
         return null;
+    }
+
+    public static ushort FindBestMissionId(CosmicClassInfo classInfo, byte currentStage, int targetDatasetIndex)
+    {
+        try
+        {
+            var sheet = Plugin.Data?.GetExcelSheet<Lumina.Excel.Sheets.WKSMissionUnit>();
+            if (sheet == null) return 0;
+
+            byte targetLevelGroup = currentStage <= 8 ? (byte)2 : (currentStage <= 16 ? (byte)3 : (byte)4);
+            ushort bestMatch = 0;
+            ushort fallbackMatch = 0;
+
+            foreach (var row in sheet)
+            {
+                if (row.RowId == 0) continue;
+
+                bool matchesJob = false;
+                foreach (var cat in row.ClassJobCategory)
+                {
+                    if (cat.IsValid && cat.RowId != 0)
+                    {
+                        var catName = cat.Value.Name.ExtractText();
+                        if (!string.IsNullOrEmpty(catName) && catName.Contains(classInfo.Abbreviation))
+                        {
+                            matchesJob = true;
+                            break;
+                        }
+                    }
+                }
+                if (!matchesJob) continue;
+
+                if (fallbackMatch == 0) fallbackMatch = (ushort)row.RowId;
+
+                // Match appropriate LevelGroup (tier)
+                if (row.LevelGroup == targetLevelGroup)
+                {
+                    if (targetDatasetIndex > 0 && bestMatch == 0)
+                    {
+                        bestMatch = (ushort)row.RowId;
+                    }
+                    else if (targetDatasetIndex == 0)
+                    {
+                        return (ushort)row.RowId;
+                    }
+                }
+            }
+
+            if (bestMatch != 0) return bestMatch;
+            if (fallbackMatch != 0) return fallbackMatch;
+        }
+        catch { }
+        return 0;
     }
 
     private static RelicMissionRecommendation CreateRecommendation(ushort missionId, string targetDataset, int neededRemaining, string fallbackName, string description)

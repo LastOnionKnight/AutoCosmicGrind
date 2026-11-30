@@ -532,7 +532,13 @@ public class MainWindow : Window
 
         // 2. Tool Analysis Status Header & Dataset Bars
         var progress = CosmicResearchTracker.GetProgress(cfg.SelectedResearchClass);
-        float cardH = progress.IsCompleted ? 160.0f : 190.0f;
+        var availableDatasets = progress.Datasets.Where(d => d.IsAvailable).ToList();
+        if (availableDatasets.Count == 0)
+        {
+            availableDatasets = progress.Datasets.Take(4).ToList();
+        }
+
+        float cardH = 54.0f + (availableDatasets.Count * 22.0f) + 40.0f;
         Vector2 resCardSize = new(availW, cardH);
         var rCur = ImGui.GetCursorScreenPos();
 
@@ -573,12 +579,6 @@ public class MainWindow : Window
         ImGui.SetCursorScreenPos(rCur + new Vector2(10, 46));
         float barW = availW - 20.0f;
 
-        var availableDatasets = progress.Datasets.Where(d => d.IsAvailable).ToList();
-        if (availableDatasets.Count == 0)
-        {
-            availableDatasets = progress.Datasets.Take(4).ToList();
-        }
-
         foreach (var d in availableDatasets)
         {
             string barLabel;
@@ -604,7 +604,7 @@ public class MainWindow : Window
         if (progress.IsCompleted)
         {
             ImGui.Spacing();
-            ImGui.SetCursorScreenPos(rCur + new Vector2(10, cardH - 34.0f));
+            ImGui.SetCursorScreenPos(rCur + new Vector2(10, cardH - 32.0f));
 
             ImGui.TextColored(new Vector4(1.0f, 0.85f, 0.30f, 1f), "🏆 ALL DATASETS CAPPED! Ready to report to headquarters for debriefing.");
             ImGui.SameLine(Math.Max(300.0f, availW - 240.0f));
@@ -628,11 +628,16 @@ public class MainWindow : Window
             if (rec != null)
             {
                 ImGui.Spacing();
-                ImGui.SetCursorScreenPos(rCur + new Vector2(10, cardH - 34.0f));
+                ImGui.SetCursorScreenPos(rCur + new Vector2(10, cardH - 32.0f));
 
-                string recLabel = $"✦ Recommended Mission: {rec.MissionName} ({rec.Tier}) — {rec.Description}";
+                string recLabel = $"✦ Recommended: {rec.MissionName} ({rec.Tier})";
                 ImGui.TextColored(new Vector4(0.40f, 0.80f, 1.0f, 1f), recLabel);
-                ImGui.SameLine(availW - 170.0f);
+                if (ImGui.IsItemHovered())
+                {
+                    ImGui.SetTooltip(rec.Description);
+                }
+
+                ImGui.SameLine(Math.Max(10.0f, availW - 170.0f));
 
                 ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.20f, 0.60f, 0.95f, 0.85f));
                 if (ImGui.Button("Initiate Best Mission##recBtn", new Vector2(158, 24)))
@@ -649,7 +654,7 @@ public class MainWindow : Window
                 ImGui.PopStyleColor();
                 if (ImGui.IsItemHovered())
                 {
-                    ImGui.SetTooltip($"Initiate {rec.MissionName} and start the autonomous loop (auto-equips {progress.ClassInfo.Abbreviation} if needed).");
+                    ImGui.SetTooltip($"Initiate {rec.MissionName} and start the autonomous loop (auto-equips {progress.ClassInfo.Abbreviation} if needed).\n{rec.Description}");
                 }
             }
         }
@@ -718,6 +723,14 @@ public class MainWindow : Window
             if (ImGui.Button("🎣 AutoHook##actAH", new Vector2(100, 22)))
             {
                 Plugin.AutoHook.OpenAutoHookUI();
+            }
+        }
+        else if (player != null && player.ClassJob.RowId >= 8 && player.ClassJob.RowId <= 15)
+        {
+            ImGui.SetCursorScreenPos(new Vector2(rX, cur.Y + 60.0f));
+            if (ImGui.Button("🔨 Artisan##actArt", new Vector2(100, 22)))
+            {
+                Plugin.CommandManager.ProcessCommand("/artisan");
             }
         }
 

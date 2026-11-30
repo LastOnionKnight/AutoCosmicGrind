@@ -182,6 +182,12 @@ public class StellarMissionHandler
                     }
                 }
 
+                if (job >= 8 && job <= 15)
+                {
+                    // Crafters synthesize at work bench / base camp
+                    return new MissionInfo(missionId, name, job, 100, AuxesiaBaseSpot, Vector3.Zero, 0, string.Empty);
+                }
+
                 foreach (var todo in row.MissionToDo)
                 {
                     if (todo.IsValid && todo.Value.MapMarker.IsValid)
@@ -199,13 +205,13 @@ public class StellarMissionHandler
                                 var cluster = ResolveClusterFromMarker(marker.X, marker.Y);
                                 return new MissionInfo(missionId, name, job, 100, cluster, Vector3.Zero, 0, string.Empty);
                             }
-                            else
-                            {
-                                // Crafters synthesize at work bench / base
-                                return new MissionInfo(missionId, name, job, 100, AuxesiaBaseSpot, Vector3.Zero, 0, string.Empty);
-                            }
                         }
                     }
+                }
+
+                if (job == 16 || job == 17)
+                {
+                    return new MissionInfo(missionId, name, job, 100, new Vector3(300f, 57.1f, 400f), Vector3.Zero, 0, string.Empty);
                 }
             }
         }
@@ -480,14 +486,31 @@ public class StellarMissionHandler
         return false;
     }
 
-    public static ushort GetRecipeForMission(ushort missionId)
+    public static ushort GetRecipeForMission(ushort missionId, byte job = 0)
     {
         try
         {
             var sheet = Plugin.Data?.GetExcelSheet<Lumina.Excel.Sheets.WKSMissionUnit>();
             if (sheet != null && sheet.TryGetRow(missionId, out var row))
             {
-                return (ushort)row.WKSMissionRecipe.RowId;
+                if (row.WKSMissionRecipe.IsValid)
+                {
+                    var recVal = row.WKSMissionRecipe.Value;
+                    int jobIdx = (job >= 8 && job <= 15) ? (job - 8) : -1;
+                    if (jobIdx >= 0 && jobIdx < recVal.Recipe.Count && recVal.Recipe[jobIdx].IsValid)
+                    {
+                        var target = recVal.Recipe[jobIdx];
+                        if (target.RowId != 0) return (ushort)target.RowId;
+                    }
+
+                    foreach (var r in recVal.Recipe)
+                    {
+                        if (r.IsValid && r.RowId != 0)
+                        {
+                            return (ushort)r.RowId;
+                        }
+                    }
+                }
             }
         }
         catch { }

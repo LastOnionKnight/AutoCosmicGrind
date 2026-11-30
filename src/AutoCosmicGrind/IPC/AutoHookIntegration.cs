@@ -13,6 +13,7 @@ public class AutoHookIntegration
 {
     private List<string>? cachedPresets = null;
     private DateTime lastPresetReadTime = DateTime.MinValue;
+    private ushort lastConfiguredMissionId = 0;
 
     public bool IsInstalled =>
         Plugin.PluginInterface.InstalledPlugins.Any(p => p.InternalName == "AutoHook" && p.IsLoaded) ||
@@ -138,61 +139,66 @@ public class AutoHookIntegration
 
     public unsafe bool StartAutoHook(ushort missionId, string? missionName = null, uint requiredBaitId = 0, string? base64Preset = null)
     {
-        LogManager.Ipc("AutoHook", $"Configuring AutoHook & commencing fishing session for Mission #{missionId} ({missionName})...");
         bool anySuccess = false;
 
         try
         {
-            // 1. Enable AutoHook Engine & AutoCast via IPC & Command
-            try
+            if (lastConfiguredMissionId != missionId)
             {
-                var subState = Plugin.PluginInterface.GetIpcSubscriber<bool, object?>("AutoHook.SetPluginState");
-                subState.InvokeAction(true);
-            }
-            catch { }
+                lastConfiguredMissionId = missionId;
+                LogManager.Ipc("AutoHook", $"Configuring AutoHook & commencing fishing session for Mission #{missionId} ({missionName})...");
 
-            try
-            {
-                var subCast = Plugin.PluginInterface.GetIpcSubscriber<bool, object?>("AutoHook.SetAutoCastState");
-                subCast.InvokeAction(true);
-            }
-            catch { }
+                // 1. Enable AutoHook Engine & AutoCast via IPC & Command
+                try
+                {
+                    var subState = Plugin.PluginInterface.GetIpcSubscriber<bool, object?>("AutoHook.SetPluginState");
+                    subState.InvokeAction(true);
+                }
+                catch { }
 
-            Plugin.CommandManager.ProcessCommand("/ahon");
+                try
+                {
+                    var subCast = Plugin.PluginInterface.GetIpcSubscriber<bool, object?>("AutoHook.SetAutoCastState");
+                    subCast.InvokeAction(true);
+                }
+                catch { }
 
-            // 2. Automatically find and select the mission preset (e.g. "[1670] EX: Large Aquatic Organism Distribution Survey ")
-            string? matchedPreset = FindPresetForMission(missionId, missionName);
-            if (!string.IsNullOrEmpty(matchedPreset))
-            {
-                LogManager.Ipc("AutoHook", $"Found exact AutoHook preset: '{matchedPreset}'. Selecting preset...");
-                SelectPreset(matchedPreset);
-                anySuccess = true;
-            }
-            else if (!string.IsNullOrWhiteSpace(Plugin.Config.AutoHookCustomPreset))
-            {
-                SelectPreset(Plugin.Config.AutoHookCustomPreset);
-            }
-            else if (!string.IsNullOrWhiteSpace(missionName))
-            {
-                SelectPreset(missionName);
-            }
+                Plugin.CommandManager.ProcessCommand("/ahon");
 
-            // 3. Inject anonymous preset if provided for this mission
-            if (!string.IsNullOrWhiteSpace(base64Preset))
-            {
-                ApplyPreset(base64Preset);
-            }
+                // 2. Automatically find and select the mission preset
+                string? matchedPreset = FindPresetForMission(missionId, missionName);
+                if (!string.IsNullOrEmpty(matchedPreset))
+                {
+                    LogManager.Ipc("AutoHook", $"Found exact AutoHook preset: '{matchedPreset}'. Selecting preset...");
+                    SelectPreset(matchedPreset);
+                    anySuccess = true;
+                }
+                else if (!string.IsNullOrWhiteSpace(Plugin.Config.AutoHookCustomPreset))
+                {
+                    SelectPreset(Plugin.Config.AutoHookCustomPreset);
+                }
+                else if (!string.IsNullOrWhiteSpace(missionName))
+                {
+                    SelectPreset(missionName);
+                }
 
-            // 4. Equip required mission bait if specified
-            if (requiredBaitId != 0)
-            {
-                SetBait(requiredBaitId);
-            }
+                // 3. Inject anonymous preset if provided for this mission
+                if (!string.IsNullOrWhiteSpace(base64Preset))
+                {
+                    ApplyPreset(base64Preset);
+                }
 
-            // 5. Open AutoHook UI if configured or user-requested
-            if (Plugin.Config.OpenAutoHookUiOnStart)
-            {
-                OpenAutoHookUI();
+                // 4. Equip required mission bait if specified
+                if (requiredBaitId != 0)
+                {
+                    SetBait(requiredBaitId);
+                }
+
+                // 5. Open AutoHook UI if configured or user-requested
+                if (Plugin.Config.OpenAutoHookUiOnStart)
+                {
+                    OpenAutoHookUI();
+                }
             }
 
             // 6. Start fishing session via AutoHook's official start command
@@ -235,6 +241,7 @@ public class AutoHookIntegration
     {
         try
         {
+            lastConfiguredMissionId = 0;
             LogManager.Ipc("AutoHook", "Stopping fishing session...");
 
             // 1. Invoke AutoHook IPC to disable the plugin engine immediately
