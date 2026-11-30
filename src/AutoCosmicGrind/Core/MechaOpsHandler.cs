@@ -84,7 +84,17 @@ public class MechaOpsHandler
             prompt = addon->PromptText->NodeText.ToString();
         }
 
-        // Check if this SelectYesno is explicitly related to Mecha-Op / Emergency Mission
+        // 1. Mission Commence Confirmation: "Commence selected mission?"
+        if (!string.IsNullOrWhiteSpace(prompt) &&
+            prompt.Contains("Commence selected mission", StringComparison.OrdinalIgnoreCase))
+        {
+            lastActionTime = now;
+            LogManager.Mission("Auto-confirming 'Commence selected mission?' dialog.");
+            ClickButton(&addon->AtkUnitBase, 0); // 0 = Yes
+            return;
+        }
+
+        // 2. Check if this SelectYesno is explicitly related to Mecha-Op / Emergency Mission
         bool isMechaPrompt = !string.IsNullOrWhiteSpace(prompt) &&
                              (prompt.Contains("mecha", StringComparison.OrdinalIgnoreCase) ||
                               prompt.Contains("emergency", StringComparison.OrdinalIgnoreCase) ||

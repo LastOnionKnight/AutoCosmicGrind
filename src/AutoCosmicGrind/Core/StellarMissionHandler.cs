@@ -64,8 +64,18 @@ public class StellarMissionHandler
             "Aquatic Mechanism Operational Survey",
             18,
             100,
-            new Vector3(-685.48f, 57.15f, 448.15f),
-            new Vector3(-684.29f, 57.14f, 449.44f),
+            new Vector3(-215.0f, 57.0f, -467.0f), // Full Bloom Fountain
+            new Vector3(-215.0f, 57.0f, -460.0f),
+            48083,
+            string.Empty
+        ),
+        [1670] = new MissionInfo(
+            1670,
+            "Freshwater Arthrolure Testing",
+            18,
+            100,
+            new Vector3(-215.0f, 57.0f, -467.0f), // Full Bloom Fountain
+            new Vector3(-215.0f, 57.0f, -460.0f),
             48083,
             string.Empty
         ),

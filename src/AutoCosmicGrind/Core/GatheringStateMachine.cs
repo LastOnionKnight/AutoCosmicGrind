@@ -157,6 +157,14 @@ public class GatheringStateMachine
                 return;
             }
 
+            // If player is already actively fishing at any waters in the zone, transition straight to Gathering!
+            if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Fishing])
+            {
+                Plugin.Vnavmesh.Stop();
+                TransitionTo(BotState.Gathering, $"Fishing: {Plugin.StellarMissions.ActiveMissionName}");
+                return;
+            }
+
             // Fisher Mission
             if (player.ClassJob.RowId == 18)
             {
@@ -275,12 +283,14 @@ public class GatheringStateMachine
 
     public unsafe bool TryMount()
     {
-        if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+        if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
+            Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
             return true;
 
         if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Casting] ||
             Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] ||
-            Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas])
+            Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] ||
+            Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Fishing])
             return false;
 
         Plugin.Vnavmesh.Stop();
@@ -291,10 +301,7 @@ public class GatheringStateMachine
             // GeneralAction 9 = Mount Roulette
             am->UseAction(FFXIVClientStructs.FFXIV.Client.Game.ActionType.GeneralAction, 9);
         }
-        else
-        {
-            Plugin.CommandManager.ProcessCommand("/gaction \"Mount Roulette\"");
-        }
+        Plugin.CommandManager.ProcessCommand("/gaction \"Mount Roulette\"");
         return true;
     }
 
@@ -394,6 +401,17 @@ public class GatheringStateMachine
 
     private unsafe void ProcessNavigating(Vector3 playerPos)
     {
+        // If character is actively fishing, immediately switch to Gathering
+        if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Fishing])
+        {
+            var activeId = Plugin.StellarMissions.ActiveMissionId;
+            if (activeId != 0 && !Plugin.StellarMissions.IsActiveMissionComplete)
+            {
+                Plugin.Vnavmesh.Stop();
+                TransitionTo(BotState.Gathering, $"Fishing: {Plugin.StellarMissions.ActiveMissionName}");
+                return;
+            }
+        }
         // 1. Stellar Mission Fishing Hole Navigation
         if (isNavigatingToFishingSpot)
         {
@@ -823,6 +841,13 @@ public class GatheringStateMachine
             reportMissionTime = DateTime.MinValue;
             turningInStepTime = DateTime.UtcNow;
             Plugin.AutoHook.StopFishing();
+        }
+        if (newState == BotState.Navigating)
+        {
+            lastNavProgressTime = DateTime.UtcNow;
+            var player = Plugin.Objects.LocalPlayer;
+            if (player != null)
+                lastNavPosition = player.Position;
         }
         Plugin.Log.Debug($"[Auto Cosmic Grind] State -> {newState}: {message}");
         LogManager.State($"[{newState}] {message}");
