@@ -29,6 +29,8 @@ public class Configuration : IPluginConfiguration
     public int TotalItemsGathered { get; set; } = 0;
 
     // UI
+    public bool IsCompact { get; set; } = true;
+    public int SelectedPage { get; set; } = 0;
     public Vector4 AccentColor { get; set; } = new(0.84f, 0.48f, 0.24f, 1.0f); // Onion Knight Ember
     public float UiScale { get; set; } = 1.0f;
 
