@@ -39,6 +39,7 @@ public class GatheringStateMachine
     private bool hasReportedCurrentMission = false;
     private DateTime reportMissionTime = DateTime.MinValue;
     private DateTime turningInStepTime = DateTime.UtcNow;
+    private DateTime lastMissionInitiateAttemptTime = DateTime.MinValue;
 
     public IGameObject? CurrentTargetNode => currentTargetNode;
 
@@ -196,23 +197,39 @@ public class GatheringStateMachine
         // 2. If no mission is active: check if WKSMission addon is open to auto-initiate
         if (activeId == 0 && Plugin.Config.AutoAcceptMissions)
         {
-            if (Plugin.StellarMissions.IsWKSMissionAddonOpen)
+            var now = DateTime.UtcNow;
+            if ((now - lastMissionInitiateAttemptTime).TotalSeconds >= 3.5)
             {
-                ushort missionToStart = 1663;
-                if (Plugin.Config.AutoSelectBestRelicMission)
+                if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
+                    Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
                 {
-                    var prog = CosmicResearchTracker.GetProgress(Plugin.Config.SelectedResearchClass);
-                    var rec = CosmicResearchTracker.GetRecommendedMission(prog);
-                    if (rec != null)
-                        missionToStart = rec.MissionId;
+                    LogManager.Mission("Dismounting character before initiating mission...");
+                    Plugin.CommandManager.ProcessCommand("/dismount");
+                    lastMissionInitiateAttemptTime = now;
+                    return;
                 }
-                Plugin.StellarMissions.InitiateMission(missionToStart);
-                TransitionTo(BotState.Scanning, $"Initiated recommended Stellar Mission #{missionToStart}.");
-                return;
-            }
-            else
-            {
-                Plugin.StellarMissions.OpenMissionMenu();
+
+                if (Plugin.StellarMissions.IsWKSMissionAddonOpen)
+                {
+                    ushort missionToStart = 1657; // Default to Novice Class C
+                    if (Plugin.Config.AutoSelectBestRelicMission)
+                    {
+                        var prog = CosmicResearchTracker.GetProgress(Plugin.Config.SelectedResearchClass);
+                        var rec = CosmicResearchTracker.GetRecommendedMission(prog);
+                        if (rec != null)
+                            missionToStart = rec.MissionId;
+                    }
+                    lastMissionInitiateAttemptTime = now;
+                    LogManager.Mission($"Requesting initiation of Stellar Mission #{missionToStart}...");
+                    Plugin.StellarMissions.InitiateMission(missionToStart);
+                    TransitionTo(BotState.Scanning, $"Initiated recommended Stellar Mission #{missionToStart}.");
+                    return;
+                }
+                else
+                {
+                    lastMissionInitiateAttemptTime = now;
+                    Plugin.StellarMissions.OpenMissionMenu();
+                }
             }
         }
 
@@ -734,5 +751,6 @@ public class GatheringStateMachine
             Plugin.AutoHook.StopFishing();
         }
         Plugin.Log.Debug($"[Auto Cosmic Grind] State -> {newState}: {message}");
+        LogManager.State($"[{newState}] {message}");
     }
 }

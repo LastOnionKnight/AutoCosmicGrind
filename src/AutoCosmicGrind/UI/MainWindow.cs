@@ -16,6 +16,10 @@ public class MainWindow : Window
     private DateTime sessionStartTime = DateTime.UtcNow;
     private readonly List<string> eventLogs = new();
     private string lastStatusLogged = string.Empty;
+    private DateTime lastCopiedLogTime = DateTime.MinValue;
+    private string lastExportedLogPath = string.Empty;
+    private int logFilterMode = 0; // 0: All, 1: State, 2: Ipc, 3: Mission, 4: Warnings & Errors
+    private bool autoScrollLogs = true;
 
     public MainWindow() : base("Auto Cosmic Grind##GrindlessShell", ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoCollapse)
     {
@@ -125,7 +129,7 @@ public class MainWindow : Window
         curX += 24.0f;
 
         // Title: Auto Cosmic Grind
-        dl.AddText(new Vector2(curX, midY - 9.0f), ImGui.GetColorU32(new Vector4(0.92f, 0.92f, 0.95f, 1f)), "Auto Cosmic Grind");
+        dl.AddText(new Vector2(curX, midY - 9.0f), ImGui.GetColorU32(new Vector4(1.0f, 1.0f, 1.0f, 1f)), "Auto Cosmic Grind");
         curX += 135.0f;
 
         // Status Pill
@@ -180,7 +184,13 @@ public class MainWindow : Window
         dl.AddText(new Vector2(pillMin.X + 8.0f, midY - 7.0f), ImGui.GetColorU32(pillText), pillLabel);
 
         curX += pillSize.X + 8.0f;
-        dl.AddText(new Vector2(curX, midY - 8.0f), ImGui.GetColorU32(new Vector4(0.55f, 0.55f, 0.60f, 1.0f)), detailText);
+
+        // Bounded detail text calculation so it never overlaps right-hand controls
+        float rightReserved = (Plugin.StellarMissions.IsWKSMissionAddonOpen || Plugin.StellarMissions.ActiveMissionId != 0) ? 450.0f : 260.0f;
+        float maxDetailWidth = Math.Max(20.0f, pos.X + width - curX - rightReserved);
+        ImGui.PushClipRect(new Vector2(curX, pos.Y), new Vector2(curX + maxDetailWidth, pos.Y + height), true);
+        dl.AddText(new Vector2(curX, midY - 8.0f), ImGui.GetColorU32(new Vector4(0.85f, 0.85f, 0.88f, 1.0f)), detailText);
+        ImGui.PopClipRect();
 
         // Right side buttons
         float rightX = pos.X + width - 12.0f;
@@ -1006,14 +1016,121 @@ public class MainWindow : Window
 
     private void DrawLogPage()
     {
-        ImGui.TextDisabled("Recent Automation Events:");
+        ImGui.TextColored(new Vector4(0.9f, 0.7f, 0.3f, 1f), "System Diagnostics & Automation Log");
+        ImGui.TextDisabled("Real-time telemetry of internal state transitions, AutoHook IPC, vnavmesh pathing, and Stellar Mission queries.");
         ImGui.Spacing();
 
-        ImGui.BeginChild("##LogEventList", new Vector2(0, 0), true);
-        foreach (var log in eventLogs)
+        // Control Toolbar
+        ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.20f, 0.55f, 0.85f, 0.85f));
+        if (ImGui.Button("📋 Copy Full Log to Clipboard", new Vector2(210, 26)))
         {
-            ImGui.TextUnformatted(log);
+            ImGui.SetClipboardText(LogManager.GetFormattedLog());
+            lastCopiedLogTime = DateTime.UtcNow;
         }
+        ImGui.PopStyleColor();
+
+        ImGui.SameLine();
+        ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.20f, 0.65f, 0.35f, 0.85f));
+        if (ImGui.Button("💾 Save Log to File", new Vector2(160, 26)))
+        {
+            lastExportedLogPath = LogManager.ExportToFile();
+        }
+        ImGui.PopStyleColor();
+
+        ImGui.SameLine();
+        if (ImGui.Button("🗑️ Clear Log", new Vector2(110, 26)))
+        {
+            LogManager.Clear();
+        }
+
+        ImGui.SameLine();
+        ImGui.Checkbox("Auto-scroll", ref autoScrollLogs);
+
+        // Feedback messages
+        if ((DateTime.UtcNow - lastCopiedLogTime).TotalSeconds < 4.0)
+        {
+            ImGui.SameLine();
+            ImGui.TextColored(new Vector4(0.3f, 1.0f, 0.4f, 1.0f), "✓ Copied to clipboard! Ready to paste.");
+        }
+        else if (!string.IsNullOrEmpty(lastExportedLogPath))
+        {
+            ImGui.SameLine();
+            ImGui.TextColored(new Vector4(0.4f, 0.9f, 1.0f, 1.0f), $"✓ Saved: {lastExportedLogPath}");
+        }
+
+        ImGui.Spacing();
+
+        // Filter chips
+        ImGui.TextDisabled("Filter by:");
+        ImGui.SameLine();
+        string[] filterNames = { "All", "State Machine", "IPC & AutoHook", "Stellar Missions", "Errors & Warnings" };
+        for (int i = 0; i < filterNames.Length; i++)
+        {
+            bool isSelected = logFilterMode == i;
+            Vector4 col = isSelected ? new Vector4(0.85f, 0.45f, 0.20f, 0.6f) : new Vector4(0.18f, 0.18f, 0.22f, 0.5f);
+            ImGui.PushStyleColor(ImGuiCol.Button, col);
+            if (ImGui.Button($"{filterNames[i]}##LogFilter_{i}", new Vector2(0, 22)))
+            {
+                logFilterMode = i;
+            }
+            ImGui.PopStyleColor();
+            ImGui.SameLine();
+        }
+        ImGui.NewLine();
+        ImGui.Separator();
+        ImGui.Spacing();
+
+        // Main log entries viewer
+        var entries = LogManager.GetEntries();
+        ImGui.BeginChild("##DiagnosticLogEventList", new Vector2(0, 0), true);
+
+        int shownCount = 0;
+        foreach (var entry in entries)
+        {
+            bool matches = logFilterMode switch
+            {
+                1 => entry.Level == LogLevel.State,
+                2 => entry.Level == LogLevel.Ipc,
+                3 => entry.Level == LogLevel.Mission,
+                4 => entry.Level == LogLevel.Warning || entry.Level == LogLevel.Error,
+                _ => true
+            };
+            if (!matches) continue;
+
+            shownCount++;
+
+            // Timestamp in muted gray
+            ImGui.TextColored(new Vector4(0.50f, 0.50f, 0.55f, 1.0f), $"[{entry.Timestamp:HH:mm:ss.fff}]");
+            ImGui.SameLine();
+
+            // Level badge color
+            Vector4 badgeColor = entry.Level switch
+            {
+                LogLevel.State => new Vector4(0.30f, 0.90f, 0.50f, 1.0f),
+                LogLevel.Ipc => new Vector4(0.35f, 0.75f, 1.0f, 1.0f),
+                LogLevel.Mission => new Vector4(0.95f, 0.75f, 0.30f, 1.0f),
+                LogLevel.Warning => new Vector4(1.0f, 0.80f, 0.20f, 1.0f),
+                LogLevel.Error => new Vector4(1.0f, 0.35f, 0.35f, 1.0f),
+                _ => new Vector4(0.75f, 0.75f, 0.80f, 1.0f)
+            };
+
+            ImGui.TextColored(badgeColor, $"[{entry.Level,-7}]");
+            ImGui.SameLine();
+            ImGui.TextColored(new Vector4(0.65f, 0.65f, 0.70f, 1.0f), $"[{entry.Source}]");
+            ImGui.SameLine();
+            ImGui.TextUnformatted(entry.Message);
+        }
+
+        if (shownCount == 0)
+        {
+            ImGui.TextDisabled("No log entries match the current filter.");
+        }
+
+        if (autoScrollLogs && ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 20)
+        {
+            ImGui.SetScrollHereY(1.0f);
+        }
+
         ImGui.EndChild();
     }
 

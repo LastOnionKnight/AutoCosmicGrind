@@ -27,7 +27,7 @@ public class MechaOpsHandler
             if (mgr->MechaEventModule != null && mgr->MechaEventModule->CurrentEvent != null)
             {
                 var ev = mgr->MechaEventModule->CurrentEvent;
-                if (ev->Flags.HasFlag(WKSMechaEventFlag.IsEventActive) ||
+                if ((ev->EventProgress > 0 && ev->Flags.HasFlag(WKSMechaEventFlag.IsEventActive)) ||
                     ev->Flags.HasFlag(WKSMechaEventFlag.PilotRegistrationOpen) ||
                     ev->Flags.HasFlag(WKSMechaEventFlag.GroundSupportTeleportOpen))
                 {

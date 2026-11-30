@@ -201,34 +201,83 @@ public static class CosmicResearchTracker
         {
             if (progress.ClassInfo.Index == 10) // Fisher
             {
-                if (neededDataset != null)
+                // Novice tier (Stages 1-8): Class A and Class B are locked by the game! Only Class C (Lv 50) and Class D (Lv 10) are available.
+                if (progress.CurrentStage <= 8)
                 {
-                    // Dataset IV needed -> Emerald Springs Specimen Survey (Lv 100 Class A)
-                    int pts = 17; // Emerald Springs awards 17 pts to Dataset IV
-                    int runs = (int)Math.Ceiling((double)neededDataset.RemainingNeeded / pts);
+                    if (neededDataset != null && neededDataset.Index == 0) // Dataset I
+                    {
+                        int pts = 15;
+                        int runs = (int)Math.Ceiling((double)neededDataset.RemainingNeeded / pts);
+                        return new RelicMissionRecommendation(
+                            1650,
+                            "Aquaculture Impact Survey",
+                            10,
+                            "Class D",
+                            pts,
+                            neededDataset.Name,
+                            runs,
+                            $"Novice Class D mission: Awards +{pts} {neededDataset.Name} per turn-in (~{runs} runs needed)."
+                        );
+                    }
+                    else if (neededDataset != null && neededDataset.Index == 2) // Dataset III
+                    {
+                        int pts = 42;
+                        int runs = (int)Math.Ceiling((double)neededDataset.RemainingNeeded / pts);
+                        return new RelicMissionRecommendation(
+                            1671,
+                            "Large Aquatic Specimen Distribution Survey",
+                            50,
+                            "Class C",
+                            pts,
+                            neededDataset.Name,
+                            runs,
+                            $"Novice Class C mission: Awards +{pts} {neededDataset.Name} per turn-in (~{runs} runs needed)."
+                        );
+                    }
+                    else // Dataset II or general
+                    {
+                        int pts = 23;
+                        int runs = neededDataset != null ? (int)Math.Ceiling((double)neededDataset.RemainingNeeded / pts) : 1;
+                        return new RelicMissionRecommendation(
+                            1657,
+                            "Valuable Southern-central Specimens",
+                            50,
+                            "Class C",
+                            pts,
+                            neededDataset?.Name ?? "Cosmic Fisher II",
+                            runs,
+                            $"Novice Class C mission: Awards +{pts} Cosmic Fisher II per turn-in (~{runs} runs needed)."
+                        );
+                    }
+                }
+                else if (progress.CurrentStage <= 16) // Apprentice tier (Stages 9-16): Class B unlocked
+                {
+                    int pts = 25;
+                    int runs = neededDataset != null ? (int)Math.Ceiling((double)neededDataset.RemainingNeeded / pts) : 1;
+                    return new RelicMissionRecommendation(
+                        1660,
+                        "Sprouting Towerling Environmental Survey",
+                        90,
+                        "Class B",
+                        pts,
+                        neededDataset?.Name ?? "Apprentice Datasets",
+                        runs,
+                        $"Apprentice Class B mission: Optimal mid-tier progression (~{runs} runs needed)."
+                    );
+                }
+                else // Journeyman / Expert tier (Stages 17+): Class A unlocked
+                {
+                    int pts = 17;
+                    int runs = neededDataset != null ? (int)Math.Ceiling((double)neededDataset.RemainingNeeded / pts) : 1;
                     return new RelicMissionRecommendation(
                         1663,
                         "Emerald Springs Specimen Survey",
                         100,
                         "Class A",
                         pts,
-                        neededDataset.Name,
+                        neededDataset?.Name ?? "Expert Datasets",
                         runs,
-                        $"Awards +{pts} {neededDataset.Name} per turn-in. Requires ~{runs} runs to complete."
-                    );
-                }
-                else
-                {
-                    // Default highest yield mission
-                    return new RelicMissionRecommendation(
-                        1663,
-                        "Emerald Springs Specimen Survey",
-                        100,
-                        "Class A",
-                        17,
-                        "All Datasets",
-                        1,
-                        "Max grade mission with +49 Lunar Token Gold Bonus."
+                        $"Expert Class A mission: Highest yield and +49 Lunar Token Gold Bonus."
                     );
                 }
             }

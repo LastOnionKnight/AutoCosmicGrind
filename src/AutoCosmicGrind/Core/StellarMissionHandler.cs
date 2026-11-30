@@ -125,6 +125,16 @@ public class StellarMissionHandler
             new Vector3(-720.61f, 57.15f, 429.68f),
             48083,
             string.Empty
+        ),
+        [1657] = new MissionInfo(
+            1657,
+            "Valuable Southern-central Specimens",
+            18, // FSH
+            50,
+            new Vector3(-685.48f, 57.15f, 448.15f),
+            new Vector3(-684.29f, 57.14f, 449.44f),
+            48083, // Auxesia Bait
+            string.Empty
         )
     };
 
@@ -219,24 +229,34 @@ public class StellarMissionHandler
     {
         try
         {
+            // If mounted, dismount first
+            if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||
+                Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
+            {
+                LogManager.Mission("Dismounting before initiating mission...");
+                Plugin.CommandManager.ProcessCommand("/dismount");
+            }
+
             var agent = FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentWKSMission.Instance();
             if (agent != null)
             {
-                Plugin.Log.Info($"[Auto Cosmic Grind] Starting Stellar Mission #{missionId} via AgentWKSMission...");
+                LogManager.Mission($"Initiating Stellar Mission #{missionId} via AgentWKSMission...");
                 agent->StartMission(missionId);
+                return true;
             }
 
             var mgr = WKSManager.Instance();
             if (mgr != null && mgr->MissionModule != null)
             {
-                Plugin.Log.Info($"[Auto Cosmic Grind] Initiating Stellar Mission #{missionId} via WKSManager...");
+                LogManager.Mission($"Initiating Stellar Mission #{missionId} via WKSManager...");
                 mgr->MissionModule->InitiateMission(missionId);
+                return true;
             }
-            return true;
+            return false;
         }
         catch (Exception ex)
         {
-            Plugin.Log.Error(ex, $"Failed to initiate Stellar Mission #{missionId}.");
+            LogManager.Error("StellarMissions", $"Failed to initiate Stellar Mission #{missionId}", ex);
         }
         return false;
     }
@@ -248,14 +268,14 @@ public class StellarMissionHandler
             var mgr = WKSManager.Instance();
             if (mgr != null && mgr->MissionModule != null)
             {
-                Plugin.Log.Info("[Auto Cosmic Grind] Turning in completed Stellar Mission via WKSManager...");
+                LogManager.Mission($"Turning in completed Stellar Mission #{ActiveMissionId} ({ActiveMissionName}) via WKSManager...");
                 mgr->MissionModule->ReportMission();
                 return true;
             }
         }
         catch (Exception ex)
         {
-            Plugin.Log.Error(ex, "Failed to turn in Stellar Mission.");
+            LogManager.Error("StellarMissions", "Failed to turn in Stellar Mission.", ex);
         }
         return false;
     }

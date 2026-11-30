@@ -1,4 +1,5 @@
 using Dalamud.Game.Command;
+using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
@@ -39,6 +40,7 @@ public sealed class Plugin : IDalamudPlugin
     public static StellarMissionHandler StellarMissions { get; private set; } = null!;
     public static MechaOpsHandler MechaOps { get; private set; } = null!;
     public static MainWindow MainWindow { get; private set; } = null!;
+    public static WindowSystem WindowSystem { get; private set; } = new("AutoCosmicGrind");
 
     public Plugin(IDalamudPluginInterface pluginInterface)
     {
@@ -57,9 +59,10 @@ public sealed class Plugin : IDalamudPlugin
         StateMachine = new GatheringStateMachine();
         MainWindow = new MainWindow();
 
-        PluginInterface.UiBuilder.Draw += MainWindow.Draw;
+        WindowSystem.AddWindow(MainWindow);
+        PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
         PluginInterface.UiBuilder.OpenConfigUi += () => MainWindow.IsOpen = true;
-        PluginInterface.UiBuilder.OpenMainUi += () => MainWindow.IsOpen = !MainWindow.IsOpen;
+        PluginInterface.UiBuilder.OpenMainUi += () => MainWindow.Toggle();
 
         Framework.Update += OnFrameworkUpdate;
 
@@ -126,7 +129,8 @@ public sealed class Plugin : IDalamudPlugin
     {
         CommandManager.RemoveHandler(CommandName);
         Framework.Update -= OnFrameworkUpdate;
-        PluginInterface.UiBuilder.Draw -= MainWindow.Draw;
+        PluginInterface.UiBuilder.Draw -= WindowSystem.Draw;
+        WindowSystem.RemoveAllWindows();
         Vnavmesh.Stop();
         GlassworkHost.Dispose();
         Log.Info($"[{Name}] disposed.");
