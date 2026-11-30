@@ -106,28 +106,18 @@ public class AutoHookIntegration
     public bool SelectPreset(string presetName)
     {
         if (string.IsNullOrWhiteSpace(presetName)) return false;
-        bool anySuccess = false;
-
-        // 1. Try SetPreset IPC
-        try
-        {
-            var sub = Plugin.PluginInterface.GetIpcSubscriber<string, object?>("AutoHook.SetPreset");
-            sub.InvokeAction(presetName);
-            LogManager.Ipc("AutoHook", $"IPC: AutoHook.SetPreset('{presetName}') invoked.");
-            anySuccess = true;
-        }
-        catch { }
-
-        // 2. Fallback command: /ahpreset <name>
         try
         {
             Plugin.CommandManager.ProcessCommand($"/ahpreset {presetName}");
+            Plugin.Chat.Print($"[Auto Cosmic Grind] Selected AutoHook Preset: '{presetName}'");
             LogManager.Ipc("AutoHook", $"Command: /ahpreset {presetName} executed.");
-            anySuccess = true;
+            return true;
         }
-        catch { }
-
-        return anySuccess;
+        catch (Exception ex)
+        {
+            LogManager.Warn("AutoHook", $"Failed to select preset '{presetName}': {ex.Message}");
+            return false;
+        }
     }
 
     public unsafe void SetBait(uint baitId)

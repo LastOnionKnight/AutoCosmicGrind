@@ -217,7 +217,7 @@ public class GatheringStateMachine
             {
                 var mission = StellarMissionHandler.GetMissionInfo(activeId);
                 float dist = Vector3.Distance(playerPos, mission.FishingSpot);
-                if (dist > 4.0f)
+                if (dist > 8.0f)
                 {
                     StartNavigation(mission.FishingSpot, isFishing: true, mission.Name);
                     return;
@@ -427,7 +427,7 @@ public class GatheringStateMachine
         float dist = Vector3.Distance(player.Position, destination);
 
         // If far enough, mount up for faster ground travel (flight is disabled in Cosmic Exploration)
-        if (dist > 15.0f && !Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+        if (dist > 25.0f && !Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
         {
             if (TryMount())
             {
@@ -567,7 +567,7 @@ public class GatheringStateMachine
         if (isNavigatingToFishingSpot)
         {
             float dist = Vector3.Distance(playerPos, currentDestination);
-            if (dist <= 4.0f)
+            if (dist <= 8.0f)
             {
                 Plugin.Vnavmesh.Stop();
                 if (Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] ||

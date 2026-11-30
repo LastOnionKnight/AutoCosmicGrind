@@ -104,6 +104,16 @@ public class StellarMissionHandler
         ),
         [1660] = new MissionInfo(
             1660,
+            "Botanifish Research",
+            18,
+            90,
+            new Vector3(570.18f, 186.61f, 768.71f),
+            new Vector3(575.00f, 186.61f, 775.00f),
+            48083,
+            string.Empty
+        ),
+        [1658] = new MissionInfo(
+            1658,
             "Sprouting Towerling Environmental Survey",
             18,
             90,
@@ -112,13 +122,23 @@ public class StellarMissionHandler
             48083,
             string.Empty
         ),
-        [1661] = new MissionInfo(
-            1661,
+        [1659] = new MissionInfo(
+            1659,
             "Cosmic Tarantula Testing",
             18,
             90,
-            new Vector3(-685.48f, 57.15f, 448.15f),
-            new Vector3(-684.29f, 57.14f, 449.44f),
+            new Vector3(570.18f, 186.61f, 768.71f),
+            new Vector3(575.00f, 186.61f, 775.00f),
+            48083,
+            string.Empty
+        ),
+        [1661] = new MissionInfo(
+            1661,
+            "Valuable Ruin Specimens",
+            18,
+            90,
+            new Vector3(570.18f, 186.61f, 768.71f),
+            new Vector3(575.00f, 186.61f, 775.00f),
             48083,
             string.Empty
         ),
