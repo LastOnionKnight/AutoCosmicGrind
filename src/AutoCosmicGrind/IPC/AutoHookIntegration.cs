@@ -127,9 +127,17 @@ public class AutoHookIntegration
         if (baitId == 0) return;
         try
         {
-            Plugin.CommandManager.ProcessCommand($"/ahbait {baitId}");
-            Plugin.CommandManager.ProcessCommand($"/bait {baitId}");
-            LogManager.Ipc("AutoHook", $"Set bait to ID #{baitId}.");
+            // Resolve localized bait name from Lumina Item sheet (AutoHook /ahbait throws on raw numeric IDs)
+            var itemSheet = Plugin.Data?.GetExcelSheet<Lumina.Excel.Sheets.Item>();
+            if (itemSheet != null && itemSheet.TryGetRow(baitId, out var itemRow))
+            {
+                var baitName = itemRow.Name.ExtractText().Trim();
+                if (!string.IsNullOrWhiteSpace(baitName))
+                {
+                    Plugin.CommandManager.ProcessCommand($"/ahbait {baitName}");
+                    LogManager.Ipc("AutoHook", $"Set bait to '{baitName}' (ID #{baitId}).");
+                }
+            }
         }
         catch (Exception ex)
         {
@@ -188,8 +196,8 @@ public class AutoHookIntegration
                     ApplyPreset(base64Preset);
                 }
 
-                // 4. Equip required mission bait if specified
-                if (requiredBaitId != 0)
+                // 4. Equip required mission bait only if no matched AutoHook preset was found
+                if (string.IsNullOrEmpty(matchedPreset) && requiredBaitId != 0)
                 {
                     SetBait(requiredBaitId);
                 }

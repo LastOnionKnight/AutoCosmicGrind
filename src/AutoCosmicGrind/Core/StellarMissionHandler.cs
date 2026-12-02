@@ -132,33 +132,24 @@ public class StellarMissionHandler
         return new Vector3(worldX, worldY, worldZ);
     }
 
+    private static readonly Dictionary<ushort, MissionInfo> MissionCache = new();
+
     public static MissionInfo GetMissionInfo(ushort missionId)
     {
-        var player = Plugin.Objects.LocalPlayer;
+        if (MissionCache.TryGetValue(missionId, out var cached))
+            return cached;
 
-        // 1. If player is actively fishing right now, preserve their active fishing spot
-        if (player != null && Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Fishing])
-        {
-            return new MissionInfo(
-                missionId,
-                Plugin.StellarMissions.ActiveMissionId == missionId ? Plugin.StellarMissions.ActiveMissionName : $"Stellar Mission #{missionId}",
-                18,
-                100,
-                player.Position,
-                player.Position,
-                48083,
-                string.Empty
-            );
-        }
-
-        // 2. Dynamic resolution from Lumina game data across all 11 classes
+        // Dynamic resolution from Lumina game data across all 11 classes (never call ActiveMissionName here - prevents recursion!)
         string name = $"Stellar Mission #{missionId}";
         try
         {
             var sheet = Plugin.Data.GetExcelSheet<Lumina.Excel.Sheets.WKSMissionUnit>();
             if (sheet != null && sheet.TryGetRow(missionId, out var row))
             {
-                name = row.Name.ExtractText().Replace("\uE0BE", "").Trim();
+                var rawName = row.Name.ExtractText().Replace("\uE0BE", "").Trim();
+                if (!string.IsNullOrWhiteSpace(rawName))
+                    name = rawName;
+
                 byte job = 18;
                 foreach (var cat in row.ClassJobCategory)
                 {
@@ -185,7 +176,9 @@ public class StellarMissionHandler
                 if (job >= 8 && job <= 15)
                 {
                     // Crafters synthesize at work bench / base camp
-                    return new MissionInfo(missionId, name, job, 100, AuxesiaBaseSpot, Vector3.Zero, 0, string.Empty);
+                    var info = new MissionInfo(missionId, name, job, 100, AuxesiaBaseSpot, Vector3.Zero, 0, string.Empty);
+                    MissionCache[missionId] = info;
+                    return info;
                 }
 
                 foreach (var todo in row.MissionToDo)
@@ -198,12 +191,16 @@ public class StellarMissionHandler
                             if (job == 18)
                             {
                                 var pond = ResolvePondFromMarker(marker.X, marker.Y);
-                                return new MissionInfo(missionId, name, 18, 100, pond.Spot, pond.Face, 48083, string.Empty);
+                                var info = new MissionInfo(missionId, name, 18, 100, pond.Spot, pond.Face, 48083, string.Empty);
+                                MissionCache[missionId] = info;
+                                return info;
                             }
                             else if (job == 16 || job == 17)
                             {
                                 var cluster = ResolveClusterFromMarker(marker.X, marker.Y);
-                                return new MissionInfo(missionId, name, job, 100, cluster, Vector3.Zero, 0, string.Empty);
+                                var info = new MissionInfo(missionId, name, job, 100, cluster, Vector3.Zero, 0, string.Empty);
+                                MissionCache[missionId] = info;
+                                return info;
                             }
                         }
                     }
@@ -211,7 +208,9 @@ public class StellarMissionHandler
 
                 if (job == 16 || job == 17)
                 {
-                    return new MissionInfo(missionId, name, job, 100, new Vector3(300f, 57.1f, 400f), Vector3.Zero, 0, string.Empty);
+                    var info = new MissionInfo(missionId, name, job, 100, new Vector3(300f, 57.1f, 400f), Vector3.Zero, 0, string.Empty);
+                    MissionCache[missionId] = info;
+                    return info;
                 }
             }
         }
@@ -221,7 +220,7 @@ public class StellarMissionHandler
         }
 
         // Safe fallback
-        return new MissionInfo(
+        var fallback = new MissionInfo(
             missionId,
             name,
             18,
@@ -231,6 +230,8 @@ public class StellarMissionHandler
             48083,
             string.Empty
         );
+        MissionCache[missionId] = fallback;
+        return fallback;
     }
 
     public unsafe bool IsWKSMissionAddonOpen

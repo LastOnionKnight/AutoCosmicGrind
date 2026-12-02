@@ -47,6 +47,7 @@ public class GatheringStateMachine
     private bool wasFishing = false;
     private DateTime lastAutoHookTriggerTime = DateTime.MinValue;
     private DateTime lastMoveInitiateTime = DateTime.MinValue;
+    private DateTime lastDismountTime = DateTime.MinValue;
     private bool stellarReturnAttempted = false;
     private DateTime stellarReturnTime = DateTime.MinValue;
     private DateTime lastStellarSprintAttemptTime = DateTime.MinValue;
@@ -231,7 +232,7 @@ public class GatheringStateMachine
             {
                 var mission = StellarMissionHandler.GetMissionInfo(activeId);
                 float dist = Vector3.Distance(playerPos, mission.FishingSpot);
-                bool nearPond = dist <= 18.0f;
+                bool nearPond = dist <= 4.5f;
                 if (!nearPond)
                 {
                     StartNavigation(mission.FishingSpot, isFishing: true, mission.Name);
@@ -246,6 +247,12 @@ public class GatheringStateMachine
                     {
                         Dismount();
                         StatusMessage = "At fishing spot. Dismounting...";
+                        return;
+                    }
+
+                    if ((DateTime.UtcNow - lastDismountTime).TotalMilliseconds < 900)
+                    {
+                        StatusMessage = "Settling at fishing shoreline...";
                         return;
                     }
 
@@ -414,15 +421,23 @@ public class GatheringStateMachine
 
     public unsafe void Dismount()
     {
-        if (!Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
+        if (!Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] &&
+            !Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.RidingPillion])
             return;
 
         Plugin.Vnavmesh.Stop();
 
+        var now = DateTime.UtcNow;
+        if ((now - lastDismountTime).TotalMilliseconds < 1200)
+            return;
+
+        lastDismountTime = now;
+
         var am = FFXIVClientStructs.FFXIV.Client.Game.ActionManager.Instance();
         if (am != null)
         {
-            am->UseAction(FFXIVClientStructs.FFXIV.Client.Game.ActionType.GeneralAction, 9);
+            // GeneralAction 23 = Dismount (does not toggle back onto mount)
+            am->UseAction(FFXIVClientStructs.FFXIV.Client.Game.ActionType.GeneralAction, 23);
         }
         else
         {
@@ -519,7 +534,7 @@ public class GatheringStateMachine
         // Move immediately if already mounted or close by (ALWAYS fly=false for ground navigation)
         Plugin.Log.Info($"[Auto Cosmic Grind] Moving to {targetName} ({destination.X:F1}, {destination.Y:F1}, {destination.Z:F1}), distance: {dist:F1}m (ground)");
         lastMoveInitiateTime = DateTime.UtcNow;
-        float tolerance = isFishing ? 5.0f : 3.0f;
+        float tolerance = isFishing ? 1.5f : 3.0f;
         if (Plugin.Vnavmesh.MoveCloseTo(destination, fly: false, tolerance: tolerance))
         {
             TransitionTo(BotState.Navigating, $"Pathing to {targetName} ({dist:F1}m)");
@@ -559,7 +574,7 @@ public class GatheringStateMachine
             LogManager.State($"[Navigating] Pathing to destination ({dist:F1}m)");
             lastMoveInitiateTime = DateTime.UtcNow;
             Plugin.Vnavmesh.Stop();
-            float tolerance = isNavigatingToFishingSpot ? 5.0f : 3.0f;
+            float tolerance = isNavigatingToFishingSpot ? 1.5f : 3.0f;
             Plugin.Vnavmesh.MoveCloseTo(currentDestination, fly: false, tolerance: tolerance);
             TransitionTo(BotState.Navigating, $"Pathing to destination ({dist:F1}m)");
             return;
@@ -576,7 +591,7 @@ public class GatheringStateMachine
         if ((now - stateEnteredTime).TotalSeconds > 3.5)
         {
             Plugin.Log.Warning("[Auto Cosmic Grind] Mounting timed out or unavailable. Moving on foot...");
-            float tolerance = isNavigatingToFishingSpot ? 5.0f : 3.0f;
+            float tolerance = isNavigatingToFishingSpot ? 1.5f : 3.0f;
             Plugin.Vnavmesh.MoveCloseTo(currentDestination, fly: false, tolerance: tolerance);
             TransitionTo(BotState.Navigating, "Pathing on foot...");
             return;
@@ -651,7 +666,7 @@ public class GatheringStateMachine
         if (isNavigatingToFishingSpot)
         {
             float dist = Vector3.Distance(playerPos, currentDestination);
-            bool nearPond = dist <= 18.0f;
+            bool nearPond = dist <= 4.5f;
             if (nearPond)
             {
                 Plugin.Vnavmesh.Stop();
@@ -660,6 +675,12 @@ public class GatheringStateMachine
                 {
                     Dismount();
                     StatusMessage = "Arrived at fishing waters. Dismounting...";
+                    return;
+                }
+
+                if ((now - lastDismountTime).TotalMilliseconds < 900)
+                {
+                    StatusMessage = "Settling at fishing shoreline...";
                     return;
                 }
 
@@ -684,15 +705,15 @@ public class GatheringStateMachine
             {
                 Plugin.Log.Warning("[Auto Cosmic Grind] MoveStallTracker detected NavWedge! Attempting jump recovery and repath...");
                 Plugin.CommandManager.ProcessCommand("/gaction \"Jump\"");
-                Plugin.Vnavmesh.MoveCloseTo(currentDestination, fly: false, tolerance: 5.0f);
+                Plugin.Vnavmesh.MoveCloseTo(currentDestination, fly: false, tolerance: 1.5f);
             }
-            else if (stall == StallKind.Idle && dist > 5.0f)
+            else if (stall == StallKind.Idle && dist > 3.0f)
             {
                 if ((now - lastMoveInitiateTime).TotalSeconds >= 2.0)
                 {
                     Plugin.Log.Info($"[Auto Cosmic Grind] Path idle ({dist:F1}m remaining). Re-sending pathfind command...");
                     lastMoveInitiateTime = now;
-                    Plugin.Vnavmesh.MoveCloseTo(currentDestination, fly: false, tolerance: 5.0f);
+                    Plugin.Vnavmesh.MoveCloseTo(currentDestination, fly: false, tolerance: 1.5f);
                 }
             }
 
@@ -1249,6 +1270,9 @@ public class GatheringStateMachine
 
     private void TransitionTo(BotState newState, string message)
     {
+        if (CurrentState == newState && StatusMessage == message)
+            return;
+
         CurrentState = newState;
         StatusMessage = message;
         stateEnteredTime = DateTime.UtcNow;
