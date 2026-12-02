@@ -2,7 +2,7 @@
   "Author": "The Last Onion Knight",
   "Name": "Auto Cosmic Grind",
   "InternalName": "AutoCosmicGrind",
-  "AssemblyVersion": "1.0.0.32",
+  "AssemblyVersion": "1.0.0.33",
   "Description": "Autonomous gathering and lifestyle loop for Cosmic Exploration. Features 3D vnavmesh pathfinding, optimal GP rotations, node prioritizing, and Glasswork telemetry.",
   "ApplicableVersion": "any",
   "Tags": [

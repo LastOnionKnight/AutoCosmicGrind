@@ -234,6 +234,26 @@ public class StellarMissionHandler
         return fallback;
     }
 
+    public unsafe bool IsInCosmicExploration
+    {
+        get
+        {
+            var mgr = WKSManager.Instance();
+            return mgr != null && mgr->IsLoaded && mgr->TerritoryId != 0;
+        }
+    }
+
+    public unsafe ushort CurrentTerritoryId
+    {
+        get
+        {
+            var mgr = WKSManager.Instance();
+            if (mgr != null && mgr->IsLoaded && mgr->TerritoryId != 0)
+                return mgr->TerritoryId;
+            return (ushort)Plugin.ClientState.TerritoryType;
+        }
+    }
+
     public unsafe bool IsWKSMissionAddonOpen
     {
         get
@@ -345,7 +365,31 @@ public class StellarMissionHandler
             if (Plugin.Config.TargetScorePerMission > 1 && curScore >= (uint)Plugin.Config.TargetScorePerMission)
                 return true;
 
-            // 2. Read requirements from the active Mission in Progress window
+            // 2. Native WKSManager rank check (Bronze=1, Silver=2, Gold=3)
+            var currentRank = (int)mgr->State.CurrentMission.Rank;
+            if (Plugin.Config.RequireGoldRating)
+            {
+                if (currentRank >= 3) return true; // Gold
+            }
+            else
+            {
+                if (currentRank >= 2) return true; // Silver or higher
+            }
+
+            // 3. Direct Lumina WKSMissionUnit Silver/Gold requirements (fast & independent of UI addon)
+            var sheet = Plugin.Data?.GetExcelSheet<Lumina.Excel.Sheets.WKSMissionUnit>();
+            if (sheet != null && sheet.TryGetRow(curId, out var row))
+            {
+                if (Plugin.Config.RequireGoldRating && row.GoldStarRequirement > 0)
+                    return curScore >= row.GoldStarRequirement;
+                if (row.SilverStarRequirement > 0)
+                    return curScore >= row.SilverStarRequirement;
+            }
+
+            // 4. Fallback: Bronze rank or addon requirements
+            if (!Plugin.Config.RequireGoldRating && currentRank >= 1)
+                return true;
+
             var (silver, gold, _) = GetMissionRequirementsFromAddon();
             if (silver > 0)
             {
@@ -353,10 +397,6 @@ public class StellarMissionHandler
                     return curScore >= gold;
                 return curScore >= silver;
             }
-
-            // 3. Catches/gathered items in this run reached requirement
-            if (RequiredCatchesForMission > 0 && MissionCatchesThisRun >= RequiredCatchesForMission)
-                return true;
 
             return false;
         }

@@ -69,6 +69,9 @@ public class MechaOpsHandler
 
     public unsafe void Update()
     {
+        if (!Plugin.Config.IsRunning) return;
+        if (!Plugin.StellarMissions.IsInCosmicExploration) return;
+
         var now = DateTime.UtcNow;
         if ((now - lastActionTime).TotalMilliseconds < 1000) return;
 
@@ -76,7 +79,7 @@ public class MechaOpsHandler
         if (ptr.Address == nint.Zero) return;
 
         var addon = (AddonSelectYesno*)ptr.Address;
-        if (addon == null || !addon->AtkUnitBase.IsVisible) return;
+        if (addon == null || !addon->AtkUnitBase.IsVisible || !addon->AtkUnitBase.IsReady) return;
 
         string prompt = string.Empty;
         if (addon->PromptText != null)
@@ -86,8 +89,7 @@ public class MechaOpsHandler
 
         // 1. Mission Commence Confirmation: "Commence selected mission?"
         if (!string.IsNullOrWhiteSpace(prompt) &&
-            (prompt.Contains("Commence selected mission", StringComparison.OrdinalIgnoreCase) ||
-             prompt.Contains("Commence", StringComparison.OrdinalIgnoreCase)))
+            prompt.Contains("Commence selected mission", StringComparison.OrdinalIgnoreCase))
         {
             lastActionTime = now;
             LogManager.Mission("Auto-confirming 'Commence selected mission?' dialog.");

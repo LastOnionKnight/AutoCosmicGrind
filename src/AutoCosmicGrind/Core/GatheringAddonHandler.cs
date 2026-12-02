@@ -13,14 +13,16 @@ public unsafe class GatheringAddonHandler
 
     public bool IsAddonOpen()
     {
-        var addonPtr = Plugin.GameGui.GetAddonByName("_Gathering");
+        var addonPtr = Plugin.GameGui.GetAddonByName("Gathering");
+        if (addonPtr.Address == nint.Zero) return false;
         var addon = (AddonGathering*)(nint)addonPtr;
         return addon != null && addon->AtkUnitBase.IsVisible;
     }
 
     public bool IsAddonReady()
     {
-        var addonPtr = Plugin.GameGui.GetAddonByName("_Gathering");
+        var addonPtr = Plugin.GameGui.GetAddonByName("Gathering");
+        if (addonPtr.Address == nint.Zero) return false;
         var addon = (AddonGathering*)(nint)addonPtr;
         return addon != null && addon->AtkUnitBase.IsVisible && addon->AtkUnitBase.IsReady;
     }
@@ -57,24 +59,57 @@ public unsafe class GatheringAddonHandler
             usedBuffsOnThisNode = true; // don't keep trying if insufficient GP
         }
 
-        // Fire gather callback on the target slot
-        var addonPtr = Plugin.GameGui.GetAddonByName("_Gathering");
+        // Fire gather callback on the first valid populated slot (or matching filter)
+        var addonPtr = Plugin.GameGui.GetAddonByName("Gathering");
+        if (addonPtr.Address == nint.Zero)
+            return false;
         var addon = (AddonGathering*)(nint)addonPtr;
-        if (addon == null || !addon->AtkUnitBase.IsVisible)
+        if (addon == null || !addon->AtkUnitBase.IsVisible || !addon->AtkUnitBase.IsReady)
             return false;
 
-        AtkValue val = new()
-        {
-            Type = AtkValueType.Int,
-            Int = currentSlotIndex
-        };
+        int slotToClick = FindBestSlot(addon, Plugin.Config.TargetItemFilter);
+        if (slotToClick < 0)
+            return false;
 
-        addon->AtkUnitBase.FireCallback(1, &val, true);
+        currentSlotIndex = slotToClick;
+
+        var values = stackalloc AtkValue[2];
+        values[0].Type = AtkValueType.Int;
+        values[0].Int = 0;
+        values[1].Type = AtkValueType.Int;
+        values[1].Int = currentSlotIndex;
+
+        addon->AtkUnitBase.FireCallback(2, values, true);
         lastGatherActionTime = now;
         Plugin.Config.TotalItemsGathered++;
         Plugin.Config.Save();
 
         return true;
+    }
+
+    private static int FindBestSlot(AddonGathering* addon, string filter)
+    {
+        int firstValid = -1;
+        var itemIds = addon->ItemIds;
+        var itemSheet = Plugin.Data?.GetExcelSheet<Lumina.Excel.Sheets.Item>();
+
+        for (int i = 0; i < itemIds.Length; i++)
+        {
+            uint itemId = itemIds[i];
+            if (itemId == 0) continue;
+
+            if (firstValid == -1)
+                firstValid = i;
+
+            if (!string.IsNullOrWhiteSpace(filter) && itemSheet != null && itemSheet.TryGetRow(itemId, out var row))
+            {
+                var itemName = row.Name.ExtractText();
+                if (itemName.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                    return i;
+            }
+        }
+
+        return firstValid;
     }
 
     private bool TryApplyGpBuffs(uint classJobId, uint currentGp)

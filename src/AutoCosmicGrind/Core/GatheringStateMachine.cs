@@ -118,6 +118,13 @@ public class GatheringStateMachine
             return;
         }
 
+        // Cosmic Exploration zone check: pause safely if outside Cosmic Exploration
+        if (!Plugin.StellarMissions.IsInCosmicExploration)
+        {
+            TransitionTo(BotState.Idle, "Enter a Cosmic Exploration zone to begin.");
+            return;
+        }
+
         // Job check: Crafters (8-15: CRP..CUL) or Gatherers (16-18: MIN, BTN, FSH)
         var jobId = player.ClassJob.RowId;
         if (jobId < 8 || jobId > 18)
@@ -975,11 +982,11 @@ public class GatheringStateMachine
                 Tracker.BlacklistNode(currentTargetNode.EntityId, 25.0);
             }
 
-            // If active Stellar Mission was ongoing, check if it can be turned in
+            // If active Stellar Mission was ongoing, only turn in once completion criteria are satisfied!
             var activeId = Plugin.StellarMissions.ActiveMissionId;
-            if (activeId != 0 && Plugin.Config.AutoTurnInMission)
+            if (activeId != 0 && Plugin.Config.AutoTurnInMission && Plugin.StellarMissions.IsActiveMissionComplete)
             {
-                TransitionTo(BotState.TurningIn, "Node harvested. Reporting Stellar Mission...");
+                TransitionTo(BotState.TurningIn, "Mission criteria met. Reporting Stellar Mission...");
                 return;
             }
 
@@ -1008,15 +1015,15 @@ public class GatheringStateMachine
             return;
         }
 
-        // 3. If Artisan stopped and score is achieved
-        var activeId = Plugin.StellarMissions.ActiveMissionId;
-        if (activeId != 0)
+        // 3. Give Artisan a 3.5s startup grace window before assuming synthesis stopped
+        if ((DateTime.UtcNow - stateEnteredTime).TotalSeconds < 3.5)
         {
-            TransitionTo(BotState.TurningIn, "Synthesis finished. Submitting report...");
+            StatusMessage = $"Waiting for Artisan to begin {Plugin.StellarMissions.ActiveMissionName}...";
             return;
         }
 
-        TransitionTo(BotState.Scanning, "Scanning for next objective...");
+        // 4. Artisan finished current craft: rescan to craft more if mission isn't complete yet
+        TransitionTo(BotState.Scanning, "Checking mission progress for next craft...");
     }
 
     private void ProcessTurningIn()
@@ -1050,19 +1057,29 @@ public class GatheringStateMachine
                 return;
             }
 
-            // Wait up to 3 seconds for game server to process report and clear ActiveMissionId
-            if (Plugin.StellarMissions.ActiveMissionId != 0 && (now - reportMissionTime).TotalSeconds < 3.0)
+            // Wait up to 4 seconds for game server to process report and clear ActiveMissionId
+            if ((now - reportMissionTime).TotalSeconds < 4.0)
             {
                 StatusMessage = "Finalizing mission report...";
                 return;
             }
 
+            // Mission did not clear after 4s (e.g. score not yet sufficient) — do not falsely count completion!
+            LogManager.Warn("Mission", $"Stellar Mission #{activeId} report did not clear after 4s. Returning to survey...");
+            hasReportedCurrentMission = false;
+            TransitionTo(BotState.Scanning, "Report pending/incomplete. Rescanning mission...");
+            return;
+        }
+
+        // Verified turn-in: ActiveMissionId cleared by server!
+        if (hasReportedCurrentMission)
+        {
             Plugin.Config.TotalMissionsCompleted++;
             Plugin.Config.TotalNodesGathered++;
             Plugin.Config.TotalItemsGathered++;
             Plugin.Config.Save();
-            Plugin.Chat.Print($"[Auto Cosmic Grind] Successfully reported Stellar Mission #{activeId}! (Session Total: {Plugin.Config.TotalMissionsCompleted})");
-            LogManager.Mission($"Reported mission #{activeId} successfully.");
+            Plugin.Chat.Print($"[Auto Cosmic Grind] Successfully reported Stellar Mission #{lastTurnedInMission}! (Session Total: {Plugin.Config.TotalMissionsCompleted})");
+            LogManager.Mission($"Reported mission #{lastTurnedInMission} successfully.");
             Plugin.StellarMissions.MissionCatchesThisRun = 0;
             Plugin.StellarMissions.LastTrackedMissionId = 0;
         }

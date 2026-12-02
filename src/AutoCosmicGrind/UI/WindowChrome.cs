@@ -9,6 +9,7 @@ public static class WindowChrome
 {
     private const int ColorCount = 10;
     private const int GlassStyleVars = 1;
+    private static int pushedGlassVars = 0;
 
     public static ImGuiWindowFlags Flags(Look look, ImGuiWindowFlags flags) =>
         look.PanelMaterial.IsGlass ? flags | ImGuiWindowFlags.NoBackground : flags;
@@ -28,14 +29,20 @@ public static class WindowChrome
         if (look.PanelMaterial.IsGlass)
         {
             ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, look.RadiusExtraLarge * Frame.Scale);
+            pushedGlassVars = GlassStyleVars;
+        }
+        else
+        {
+            pushedGlassVars = 0;
         }
     }
 
     public static void Pop(Look look)
     {
-        if (look.PanelMaterial.IsGlass)
+        if (pushedGlassVars > 0)
         {
-            ImGui.PopStyleVar(GlassStyleVars);
+            ImGui.PopStyleVar(pushedGlassVars);
+            pushedGlassVars = 0;
         }
 
         ImGui.PopStyleColor(ColorCount);

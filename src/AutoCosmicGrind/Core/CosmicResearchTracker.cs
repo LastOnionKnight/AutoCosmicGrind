@@ -192,93 +192,51 @@ public static class CosmicResearchTracker
         );
     }
 
+    private static readonly Dictionary<(ushort Territory, int ClassIdx, byte Stage, int DatasetIdx), ushort> BestMissionCache = new();
+
+    private static (uint MinRow, uint MaxRow) GetPlanetMissionRange(ushort territoryId) => territoryId switch
+    {
+        1237 => (1u, 544u),      // Sinus Ardorum (7.21)
+        1291 => (545u, 1039u),   // Phaenna (7.31)
+        1310 => (1040u, 1369u),  // Oizys (7.41)
+        1319 => (1370u, 1699u),  // Auxesia (7.51)
+        _ => (1370u, 1699u),     // Default to Auxesia
+    };
+
     public static RelicMissionRecommendation? GetRecommendedMission(ClassResearchProgress progress)
     {
         // Find dataset that is in progress (needs points)
         var neededDataset = progress.Datasets.FirstOrDefault(d => d.IsAvailable && !d.IsCompleted && d.RemainingNeeded > 0);
         string dsName = neededDataset?.Name ?? "General Dataset";
         int remaining = neededDataset?.RemainingNeeded ?? 20;
+        int dsIdx = neededDataset?.Index ?? 0;
+        ushort territory = Plugin.StellarMissions?.CurrentTerritoryId ?? 1319;
 
-        if (progress.ClassInfo.IsGatherer)
+        // Curated Auxesia Fisher preferences when on Auxesia (Territory 1319)
+        if (progress.ClassInfo.Index == 10 && territory == 1319)
         {
-            if (progress.ClassInfo.Index == 10) // Fisher
+            if (progress.CurrentStage <= 8)
             {
-                // Novice tier (Stages 1-8): Class A and Class B are locked by the game! Only Class C (Lv 50) and Class D (Lv 10) are available.
-                if (progress.CurrentStage <= 8)
-                {
-                    if (neededDataset != null && neededDataset.Index == 0) // Dataset I
-                    {
-                        return CreateRecommendation(1650, dsName, remaining, "Aquaculture Impact Survey", "Novice Class D mission.");
-                    }
-                    else if (neededDataset != null && neededDataset.Index == 2) // Dataset III
-                    {
-                        return CreateRecommendation(1671, dsName, remaining, "Large Aquatic Specimen Distribution Survey", "Novice Class C mission.");
-                    }
-                    else // Dataset II or general
-                    {
-                        return CreateRecommendation(1657, dsName, remaining, "Valuable Southern-central Specimens", "Novice Class C mission.");
-                    }
-                }
-                else if (progress.CurrentStage <= 16) // Apprentice tier (Stages 9-16): Class B unlocked
-                {
-                    return CreateRecommendation(1660, dsName, remaining, "Botanifish Research", "Apprentice Class B mission: Optimal mid-tier progression.");
-                }
-                else // Journeyman / Expert tier (Stages 17+): Class A unlocked
-                {
-                    return CreateRecommendation(1663, dsName, remaining, "Emerald Springs Specimen Survey", "Expert Class A mission: Highest yield and Lunar Token bonus.");
-                }
+                if (dsIdx == 0)
+                    return CreateRecommendation(1650, dsName, remaining, "Aquaculture Impact Survey", "Novice Class D mission.");
+                if (dsIdx == 2)
+                    return CreateRecommendation(1654, dsName, remaining, "Large Aquatic Specimen Distribution Survey", "Novice Class C mission.");
+                return CreateRecommendation(1655, dsName, remaining, "Auxesia Bait Suitability Testing", "Novice Class C mission.");
             }
-            else if (progress.ClassInfo.Index == 8) // Miner
-            {
-                if (progress.CurrentStage <= 8)
-                {
-                    ushort mId = (ushort)(neededDataset?.Index == 0 ? 361 : (neededDataset?.Index == 1 ? 368 : 371));
-                    return CreateRecommendation(mId, dsName, remaining, "Hub Vicinity Survey", "Novice mining gathering route.");
-                }
-                else if (progress.CurrentStage <= 16)
-                {
-                    ushort mId = (ushort)(neededDataset?.Index == 1 ? 378 : 374);
-                    return CreateRecommendation(mId, dsName, remaining, "Outer Sector Survey", "Apprentice Class B mining survey.");
-                }
-                else
-                {
-                    ushort mId = (ushort)(neededDataset?.Index >= 2 ? 387 : 382);
-                    return CreateRecommendation(mId, dsName, remaining, "Alloy Processing Materials", "Expert Class A mining operation.");
-                }
-            }
-            else if (progress.ClassInfo.Index == 9) // Botanist
-            {
-                if (progress.CurrentStage <= 8)
-                {
-                    ushort mId = (ushort)(neededDataset?.Index == 0 ? 406 : (neededDataset?.Index == 1 ? 413 : 416));
-                    return CreateRecommendation(mId, dsName, remaining, "Hub Vicinity Survey", "Novice botanist harvesting route.");
-                }
-                else if (progress.CurrentStage <= 16)
-                {
-                    ushort mId = (ushort)(neededDataset?.Index == 1 ? 423 : 419);
-                    return CreateRecommendation(mId, dsName, remaining, "Outer Sector Survey", "Apprentice Class B harvesting survey.");
-                }
-                else
-                {
-                    ushort mId = (ushort)(neededDataset?.Index >= 2 ? 432 : 427);
-                    return CreateRecommendation(mId, dsName, remaining, "Tanning Agents", "Expert Class A botanical survey.");
-                }
-            }
-        }
-        else if (progress.ClassInfo.IsCrafter) // CRP, BSM, ARM, GSM, LTW, WVR, ALC, CUL
-        {
-            ushort mId = FindBestMissionId(progress.ClassInfo, progress.CurrentStage, neededDataset?.Index ?? 0);
-            if (mId != 0)
-            {
-                return CreateRecommendation(mId, dsName, remaining, $"{progress.ClassInfo.Name} Fieldwork Provision", "Autonomous synthesis mission.");
-            }
+            if (progress.CurrentStage <= 16)
+                return CreateRecommendation(1660, dsName, remaining, "Botanifish Research", "Apprentice Class B mission: Optimal mid-tier progression.");
+
+            return CreateRecommendation(1663, dsName, remaining, "Emerald Springs Specimen Survey", "Expert Class A mission: Highest yield and Lunar Token bonus.");
         }
 
-        // Global fallback for any class
-        ushort fallbackId = FindBestMissionId(progress.ClassInfo, progress.CurrentStage, neededDataset?.Index ?? 0);
-        if (fallbackId != 0)
+        // Dynamic, planet-aware resolution for all 11 classes across all Cosmic Exploration planets
+        ushort mId = FindBestMissionId(progress.ClassInfo, progress.CurrentStage, dsIdx);
+        if (mId != 0)
         {
-            return CreateRecommendation(fallbackId, dsName, remaining, $"{progress.ClassInfo.Name} Relic Operation", "Optimal progression mission.");
+            string desc = progress.ClassInfo.IsCrafter
+                ? "Autonomous synthesis mission."
+                : "Autonomous cosmic gathering route.";
+            return CreateRecommendation(mId, dsName, remaining, $"{progress.ClassInfo.Name} Relic Operation", desc);
         }
 
         return null;
@@ -286,18 +244,33 @@ public static class CosmicResearchTracker
 
     public static ushort FindBestMissionId(CosmicClassInfo classInfo, byte currentStage, int targetDatasetIndex)
     {
+        ushort territory = Plugin.StellarMissions?.CurrentTerritoryId ?? 1319;
+        var cacheKey = (territory, classInfo.Index, currentStage, targetDatasetIndex);
+        if (BestMissionCache.TryGetValue(cacheKey, out var cachedId))
+            return cachedId;
+
         try
         {
             var sheet = Plugin.Data?.GetExcelSheet<Lumina.Excel.Sheets.WKSMissionUnit>();
             if (sheet == null) return 0;
 
-            byte targetLevelGroup = currentStage <= 8 ? (byte)2 : (currentStage <= 16 ? (byte)3 : (byte)4);
-            ushort bestMatch = 0;
-            ushort fallbackMatch = 0;
+            var (minRow, maxRow) = GetPlanetMissionRange(territory);
+
+            // Novice (<=8): Class D/C (LevelGroup 1 or 2); Apprentice (9-16): Class B (3); Expert (17+): Class A (4)
+            byte targetLevelGroup = currentStage <= 8
+                ? (targetDatasetIndex == 0 ? (byte)1 : (byte)2)
+                : (currentStage <= 16 ? (byte)3 : (byte)4);
+
+            ushort exactMatch = 0;
+            ushort samePlanetMatch = 0;
+            int matchesFound = 0;
 
             foreach (var row in sheet)
             {
-                if (row.RowId == 0) continue;
+                if (row.RowId < minRow || row.RowId > maxRow) continue;
+                if (row.IsSpecialQuest) continue;
+                // Exclude Red Alert / Emergency missions (SilverStarRequirement == 0)
+                if (row.SilverStarRequirement == 0) continue;
 
                 bool matchesJob = false;
                 foreach (var cat in row.ClassJobCategory)
@@ -314,24 +287,25 @@ public static class CosmicResearchTracker
                 }
                 if (!matchesJob) continue;
 
-                if (fallbackMatch == 0) fallbackMatch = (ushort)row.RowId;
+                if (samePlanetMatch == 0)
+                    samePlanetMatch = (ushort)row.RowId;
 
-                // Match appropriate LevelGroup (tier)
                 if (row.LevelGroup == targetLevelGroup)
                 {
-                    if (targetDatasetIndex > 0 && bestMatch == 0)
+                    if (exactMatch == 0)
+                        exactMatch = (ushort)row.RowId;
+                    if (matchesFound == targetDatasetIndex)
                     {
-                        bestMatch = (ushort)row.RowId;
+                        exactMatch = (ushort)row.RowId;
+                        break;
                     }
-                    else if (targetDatasetIndex == 0)
-                    {
-                        return (ushort)row.RowId;
-                    }
+                    matchesFound++;
                 }
             }
 
-            if (bestMatch != 0) return bestMatch;
-            if (fallbackMatch != 0) return fallbackMatch;
+            ushort result = exactMatch != 0 ? exactMatch : samePlanetMatch;
+            BestMissionCache[cacheKey] = result;
+            return result;
         }
         catch { }
         return 0;

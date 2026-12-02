@@ -147,9 +147,13 @@ public sealed class VnavmeshIpc
 
     public void Stop()
     {
+        if (!IsMoving && !IsPathfinding)
+            return;
+
         try
         {
             stopSubscriber.InvokeAction();
+            return;
         }
         catch { }
 

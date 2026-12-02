@@ -46,6 +46,7 @@ public sealed class MoveStallTracker
         }
         else if (tickCount - idleSinceMs >= 5000)
         {
+            idleSinceMs = tickCount;
             return StallKind.Idle;
         }
 
@@ -74,6 +75,7 @@ public sealed class MoveStallTracker
         // If stalled in same spot for 2.5 seconds while supposedly moving: NavWedge!
         if (tickCount - navWedgeSinceMs >= 2500)
         {
+            navWedgeSinceMs = tickCount;
             return StallKind.NavWedge;
         }
 
